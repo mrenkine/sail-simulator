@@ -1,1 +1,55 @@
-# sail-simulator
+# sail
+
+A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic and aerodynamic fidelity, manual rigging control on an Xbox controller, and real-world coastal navigation.
+
+## Overview
+
+- **Target Platform:** Xbox (Series X|S) via Developer Mode (UWP `.msix` / `.appx` package).
+- **Development Environment:** Unity Personal Edition (C#) on Linux.
+- **CI/CD:** Automated Windows UWP builds via GitHub Actions (`windows-latest`).
+
+## MVP Scope & Features
+
+- **Vessel:** Monohull cruiser (~34 ft / ~10.3 m, e.g., Beneteau Oceanis 34.1, PER-compliant) with polar speed diagrams, heel, leeway, apparent vs. true wind, unintentional gybe risk, and draft modeling.
+- **Sail & Equipment Setup (Pre-voyage in Port):** Mainsail (1st, 2nd, and 3rd reefs), jib, genoa, gennaker/spinnaker, storm jib, inboard engine, and anchor.
+- **Setting & Cartography:** Port de Torredembarra and surrounding coast (Costa Daurada, Tarragona) using editable local bathymetry/cartography files (`GeoJSON`/`JSON` or depth grid) for draft checks and future channel updates.
+- **Weather:**
+  - **Live Mode:** Real-time marine weather via the Open-Meteo Marine API (wind, gusts, wave height/period, cloud cover, local time) with local caching for offline use.
+  - **Manual Override:** Freely configure wind, waves, weather, and time of day to test storms and specific conditions.
+- **Game Mode:** Free sail.
+
+## Xbox Controller Mapping
+
+| Control | Action |
+| :--- | :--- |
+| **Left Stick** | Rudder / helm (port / starboard) |
+| **Right Stick** | Third-person orbital camera |
+| **LT / RT** | Trim / ease active sheet |
+| **LB / RB** | Cycle active sheet (Main / Jib / Genoa) |
+| **D-Pad (Up / Down)** | Raise / lower halyards |
+| **D-Pad (Left / Right)** | Reef in / out |
+| **A / B / X / Y** | Engine, anchor, camera/zoom, weather/port menu |
+
+## Repository Setup & CI/CD (Xbox UWP)
+
+Every push to `main` (or manual trigger via *Actions*) runs `.github/workflows/build-xbox-uwp.yml` on `windows-latest` to export the Unity UWP solution and compile a sideloadable `.msix` / `.appx` package using MSBuild.
+
+### Required GitHub Secrets
+
+Configure the following secrets under **Settings → Secrets and variables → Actions**:
+
+- `UNITY_LICENSE` — Your Unity Personal license file content (`.ulf`).
+- `UNITY_EMAIL` — Your Unity account email.
+- `UNITY_PASSWORD` — Your Unity account password.
+
+### Deploying to Xbox Dev Mode
+
+1. Download the `sail-xbox-uwp` artifact from the completed GitHub Actions run.
+2. Open your Xbox Device Portal in a browser (`https://<xbox-ip>:11443`).
+3. Upload and install the `.msix` / `.appx` package under **Apps → Add**.
+
+## MVP Roadmap
+
+- **M0 — Environment & Xbox Pipeline:** Unity setup on Linux, GitHub repo, `.gitignore`, GitHub Actions UWP workflow, and empty `.msix` deployment test in Xbox Dev Mode.
+- **M1 — Physics & Water Prototype:** Basic water/waves, floating ~34 ft hull, auxiliary engine, and core wind physics (polars, heel, leeway) with Xbox controller input.
+- **M2 — Rigging & Port Menu:** Pre-voyage sail/equipment selection screen and manual
