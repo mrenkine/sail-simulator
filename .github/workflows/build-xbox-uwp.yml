@@ -1,0 +1,73 @@
+name: Build Xbox UWP Package
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch: # Allows manual trigger from the GitHub UI
+
+env:
+  UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+  UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+  UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+  BUILD_TARGET: WSAPlayer # Universal Windows Platform (UWP) for Xbox
+  BUILD_PATH: builds/WSAPlayer
+  ARTIFACT_NAME: sail-xbox-uwp
+
+jobs:
+  build-uwp-solution:
+    name: Export Unity UWP Solution & Build MSIX
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-${{ env.BUILD_TARGET }}-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-${{ env.BUILD_TARGET }}-
+            Library-
+
+      - name: Build Unity Project (Generate UWP Solution)
+        uses: game-ci/unity-builder@v4
+        with:
+          targetPlatform: ${{ env.BUILD_TARGET }}
+          buildsPath: builds
+          # Note: Keep unityVersion in sync with your local Linux Editor version (ProjectSettings/ProjectVersion.txt)
+          customParameters: -buildTarget WSAPlayer
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Restore NuGet Packages for UWP Solution
+        shell: cmd
+        run: |
+          for %%f in (${{ env.BUILD_PATH }}\*.sln) do (
+            msbuild "%%f" /t:Restore
+          )
+
+      - name: Compile UWP Package (.msix / .appx)
+        shell: cmd
+        run: |
+          for %%f in (${{ env.BUILD_PATH }}\*.sln) do (
+            msbuild "%%f" ^
+              /p:Configuration=Release ^
+              /p:Platform=x64 ^
+              /p:UapAppxPackageBuildMode=SideloadOnly ^
+              /p:AppxBundle=Never ^
+              /p:AppxPackageSigningEnabled=false
+          )
+
+      - name: Upload UWP Package Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: |
+            ${{ env.BUILD_PATH }}/AppPackages/**
+          retention-days: 14
