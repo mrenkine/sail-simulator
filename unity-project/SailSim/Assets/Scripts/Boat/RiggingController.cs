@@ -28,6 +28,8 @@ namespace SailSim.Boat
 
         [Header("Active Rig State")]
         [SerializeField] private SailSelection activeSheetTarget = SailSelection.Mainsail;
+        [Tooltip("The headsail on the forestay. Another one can only go up once this one is down.")]
+        [SerializeField] private SailSelection setHeadsail = SailSelection.Genoa;
         [SerializeField, Range(0f, 1f)] private float mainsailHoist = 1f;
         [SerializeField, Range(0f, 1f)] private float headsailHoist = 1f;
         [SerializeField, Range(0f, 1f)] private float mainsailTrim = 0.5f;
@@ -38,6 +40,7 @@ namespace SailSim.Boat
 
         public HarborLoadoutConfig HarborLoadout => harborLoadout;
         public SailSelection ActiveSheetTarget => activeSheetTarget;
+        public SailSelection SetHeadsail => setHeadsail;
         public float MainsailHoist => mainsailHoist;
         public float HeadsailHoist => headsailHoist;
         public float MainsailTrim => mainsailTrim;
@@ -54,6 +57,9 @@ namespace SailSim.Boat
             reefLevel = config.InitialReefLevel;
             mainsailHoist = config.HasMainsail ? config.InitialMainsailHoist : 0f;
             headsailHoist = HasAnyHeadsail() ? config.InitialHeadsailHoist : 0f;
+            if (!config.HasSail(setHeadsail)) setHeadsail = GetFirstAvailableHeadsail();
+            engineEngaged = false;
+            anchorDeployed = false;
             mainsailTrim = config.InitialMainsailTrim;
             headsailTrim = config.InitialHeadsailTrim;
 
@@ -81,6 +87,7 @@ namespace SailSim.Boat
         {
             if (HarborLoadoutConfig.IsHeadsail(activeSheetTarget))
             {
+                if (activeSheetTarget != setHeadsail) return;
                 headsailTrim = Mathf.Clamp01(headsailTrim + delta);
             }
             else
@@ -94,6 +101,11 @@ namespace SailSim.Boat
             if (HarborLoadoutConfig.IsHeadsail(activeSheetTarget))
             {
                 if (!HasAnyHeadsail()) return;
+                if (activeSheetTarget != setHeadsail)
+                {
+                    if (headsailHoist > 0f || delta <= 0f) return;
+                    setHeadsail = activeSheetTarget;
+                }
                 headsailHoist = Mathf.Clamp01(headsailHoist + delta);
             }
             else
@@ -133,6 +145,12 @@ namespace SailSim.Boat
                 }
             }
             return result;
+        }
+
+        private SailSelection GetFirstAvailableHeadsail()
+        {
+            if (harborLoadout.HasGenoa) return SailSelection.Genoa;
+            return GetAvailableSails().Find(HarborLoadoutConfig.IsHeadsail);
         }
 
         private SailSelection GetFirstAvailableSail()

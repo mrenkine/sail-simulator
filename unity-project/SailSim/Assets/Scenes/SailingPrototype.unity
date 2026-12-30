@@ -704,6 +704,7 @@ GameObject:
   - component: {fileID: 1625481803}
   - component: {fileID: 1625481802}
   - component: {fileID: 1625481801}
+  - component: {fileID: 1625481810}
   m_Layer: 0
   m_Name: Boat
   m_TagString: Untagged
@@ -867,6 +868,7 @@ MonoBehaviour:
     initialMainsailTrim: 0.5
     initialHeadsailTrim: 0.5
   activeSheetTarget: 0
+  setHeadsail: 2
   mainsailHoist: 1
   headsailHoist: 1
   mainsailTrim: 0.5
@@ -922,6 +924,36 @@ Rigidbody:
   m_Interpolate: 1
   m_Constraints: 0
   m_CollisionDetection: 0
+--- !u!114 &1625481810
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625481799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3597674b98dbf182a7bee597557a8b0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.UI.HarborMenu
+  sailInput: {fileID: 1625481806}
+  boatInput: {fileID: 1625481804}
+  rigging: {fileID: 1625481807}
+  weatherProvider: {fileID: 229536594}
+  boat: {fileID: 1625481809}
+  loadout:
+    hasMainsail: 1
+    hasJib: 1
+    hasGenoa: 1
+    hasGennakerSpinnaker: 0
+    hasStormJib: 0
+    hasInboardEngine: 1
+    hasAnchor: 1
+    initialReefLevel: 0
+    initialMainsailHoist: 1
+    initialHeadsailHoist: 1
+    initialMainsailTrim: 0.5
+    initialHeadsailTrim: 0.5
 --- !u!1 &1735786310
 GameObject:
   m_ObjectHideFlags: 0

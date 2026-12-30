@@ -23,7 +23,7 @@ namespace SailSim.UI
                 $"Apparent wind {physicsEngine.ApparentWindSpeedKnots:0.0} kn at {physicsEngine.ApparentWindAngleDeg:0}°\n" +
                 $"Heel {physicsEngine.HeelAngleDeg:0}°   Leeway {physicsEngine.LeewayAngleDeg:0.0}°\n" +
                 $"Sheet: {rigging.ActiveSheetTarget}   Main {rigging.MainsailTrim:P0}   Head {rigging.HeadsailTrim:P0} eased\n" +
-                $"Hoist: Main {rigging.MainsailHoist:P0}   Head {rigging.HeadsailHoist:P0}   Reefs {rigging.ReefLevel}\n" +
+                $"Hoist: Main {rigging.MainsailHoist:P0}   {rigging.SetHeadsail} {rigging.HeadsailHoist:P0}   Reefs {rigging.ReefLevel}\n" +
                 $"Engine {(rigging.EngineEngaged ? "on" : "off")}" +
                 (physicsEngine.AccidentalJibeRisk ? "   GYBE RISK" : "");
             Vector2 size = style.CalcSize(new GUIContent(text));

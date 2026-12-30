@@ -46,6 +46,12 @@ namespace SailSim.Environment
             RefreshWeather();
         }
 
+        public void SetManualWeather(MarineWeatherSnapshot weather)
+        {
+            manualSnapshot = weather;
+            SetManualOverride(true);
+        }
+
         public void LoadFromCacheJson(string json)
         {
             if (string.IsNullOrWhiteSpace(json)) return;

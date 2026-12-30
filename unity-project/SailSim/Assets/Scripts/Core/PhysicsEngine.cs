@@ -95,8 +95,14 @@ namespace SailSim.Core
             int reefLevel = riggingController != null ? riggingController.ReefLevel : 0;
             float mainsailHoist = riggingController != null ? riggingController.MainsailHoist : 1f;
             float headsailHoist = riggingController != null ? riggingController.HeadsailHoist : 1f;
-            float avgTrim = riggingController != null
-                ? (riggingController.MainsailTrim + riggingController.HeadsailTrim) * 0.5f
+            float headsailAreaRatio = SailAerodynamics.GetHeadsailAreaRatio(
+                riggingController != null ? riggingController.SetHeadsail : SailSelection.Genoa, apparentWindAngleDeg);
+
+            // Each sheet counts in proportion to the area it controls.
+            float mainArea = mainsailHoist * SailAerodynamics.GetReefAreaMultiplier(reefLevel) * SailAerodynamics.MainsailAreaRatio;
+            float headArea = headsailHoist * headsailAreaRatio;
+            float avgTrim = riggingController != null && mainArea + headArea > 0f
+                ? (riggingController.MainsailTrim * mainArea + riggingController.HeadsailTrim * headArea) / (mainArea + headArea)
                 : 0.5f;
 
             float jibeThreshold = polarTable?.SafetyLimits?.accidentalJibeTwsThresholdKnots ?? 22f;
@@ -107,7 +113,7 @@ namespace SailSim.Core
             sailState = sailAerodynamics.Evaluate(
                 weather.windSpeedKnots, trueWindAngleDeg, polarTargetSpeedKnots,
                 apparentWindSpeedKnots, apparentWindAngleDeg, mainsailHoist, headsailHoist,
-                avgTrim, reefLevel, jibeThreshold, jibeMin, jibeMax);
+                avgTrim, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
             accidentalJibeRisk = sailState.accidentalJibeRisk;
         }
 

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using SailSim.Boat;
 using SailSim.Core;
 
 namespace SailSim.Tests.EditMode
@@ -32,6 +33,14 @@ namespace SailSim.Tests.EditMode
                 apparentWindSpeedKnots: 9f, apparentWindAngleDeg: 160f,
                 mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 1f, reefLevel: 0);
             Assert.AreEqual(6f, state.estimatedSpeedKnots, 0.01f);
+        }
+
+        [Test]
+        public void Gennaker_WorksDownwindButNotUpwind()
+        {
+            Assert.AreEqual(0f, SailAerodynamics.GetHeadsailAreaRatio(SailSelection.GennakerSpinnaker, 35f));
+            Assert.Greater(SailAerodynamics.GetHeadsailAreaRatio(SailSelection.GennakerSpinnaker, -120f),
+                SailAerodynamics.GenoaAreaRatio);
         }
     }
 }

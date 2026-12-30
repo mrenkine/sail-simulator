@@ -2,6 +2,7 @@ using System.Collections;
 using NUnit.Framework;
 using SailSim.Boat;
 using SailSim.Core;
+using SailSim.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -16,6 +17,7 @@ namespace SailSim.Tests.PlayMode
         private Gamepad pad;
         private PhysicsEngine boat;
         private RiggingController rigging;
+        private HarborMenu menu;
 
         [UnitySetUp]
         public IEnumerator SetUp()
@@ -29,6 +31,13 @@ namespace SailSim.Tests.PlayMode
             yield return SceneManager.LoadSceneAsync("SailingPrototype");
             boat = Object.FindAnyObjectByType<PhysicsEngine>();
             rigging = boat.GetComponent<RiggingController>();
+            menu = boat.GetComponent<HarborMenu>();
+            yield return null;
+        }
+
+        private void StartSailing()
+        {
+            menu.CastOff();
             Time.timeScale = 10f;
         }
 
@@ -42,6 +51,7 @@ namespace SailSim.Tests.PlayMode
         [UnityTest]
         public IEnumerator BeamReach_SailsForwardUprightAndMakesLeewayDownwind()
         {
+            StartSailing();
             yield return new WaitForSeconds(60f);
             Report("beam reach");
             Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(3f, 9f));
@@ -53,6 +63,7 @@ namespace SailSim.Tests.PlayMode
         [UnityTest]
         public IEnumerator Rudder_TurnsTowardTheStick()
         {
+            StartSailing();
             yield return new WaitForSeconds(30f);
             float before = boat.HeadingDeg;
             InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
@@ -64,6 +75,7 @@ namespace SailSim.Tests.PlayMode
         [UnityTest]
         public IEnumerator Triggers_TrimAndEaseTheMainsheet()
         {
+            StartSailing();
             float start = rigging.MainsailTrim;
             InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
             yield return new WaitForSeconds(0.5f);
@@ -77,14 +89,42 @@ namespace SailSim.Tests.PlayMode
         [UnityTest]
         public IEnumerator EngineButton_MotorsWithSailsDown()
         {
+            StartSailing();
             rigging.AdjustHalyard(-1f);
-            rigging.CycleSheetTarget(1);
+            while (rigging.ActiveSheetTarget != rigging.SetHeadsail) rigging.CycleSheetTarget(1);
             rigging.AdjustHalyard(-1f);
             InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
             yield return new WaitForSeconds(60f);
             Report("motoring");
             Assert.IsTrue(rigging.EngineEngaged);
             Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(4f, 6f));
+        }
+
+        [UnityTest]
+        public IEnumerator Menu_ChoosesSailsWithTheControllerAndCastsOff()
+        {
+            Assert.IsTrue(menu.IsOpen);
+            Assert.AreEqual(0f, Time.timeScale);
+
+            // Down to "Mainsail" and leave it ashore, then back up to cast off.
+            yield return Press(GamepadButton.DpadDown);
+            yield return Press(GamepadButton.South);
+            yield return Press(GamepadButton.DpadUp);
+            yield return Press(GamepadButton.South);
+
+            Assert.IsFalse(menu.IsOpen);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsFalse(rigging.HarborLoadout.HasMainsail);
+            Assert.AreEqual(0f, rigging.MainsailHoist);
+            Assert.IsFalse(rigging.EngineEngaged, "Confirming the menu must not also start the engine.");
+        }
+
+        private IEnumerator Press(GamepadButton button)
+        {
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(button));
+            yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
         }
 
         private void Report(string label) => Debug.Log(

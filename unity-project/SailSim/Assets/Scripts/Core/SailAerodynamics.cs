@@ -1,4 +1,5 @@
 using System;
+using SailSim.Boat;
 using UnityEngine;
 
 namespace SailSim.Core
@@ -21,6 +22,8 @@ namespace SailSim.Core
     {
         private const float AirDensityKgPerM3 = 1.225f;
         private const float KnotsToMetersPerSecond = 0.514444f;
+        public const float MainsailAreaRatio = 0.55f;
+        public const float GenoaAreaRatio = 0.45f;
 
         private readonly float referenceSailAreaM2;
         private readonly float vesselMassKg;
@@ -50,20 +53,32 @@ namespace SailSim.Core
             };
         }
 
+        /// <summary>
+        /// Useful headsail area compared with the reference area (full mainsail plus genoa).
+        /// A gennaker collapses when the apparent wind comes from too far ahead.
+        /// </summary>
+        public static float GetHeadsailAreaRatio(SailSelection headsail, float apparentWindAngleDeg)
+        {
+            return headsail switch
+            {
+                SailSelection.Jib => 0.32f,
+                SailSelection.Genoa => GenoaAreaRatio,
+                SailSelection.GennakerSpinnaker =>
+                    1.25f * Mathf.InverseLerp(50f, 80f, Mathf.Abs(apparentWindAngleDeg)),
+                SailSelection.StormJib => 0.09f,
+                _ => 0f
+            };
+        }
+
+        /// <summary>Sail area in use compared with the reference area. A gennaker can take it above 1.</summary>
         public static float ComputeEffectiveSailAreaRatio(
             float mainsailHoist,
             float headsailHoist,
             int reefLevel,
-            bool hasMainsail = true,
-            bool hasHeadsail = true)
+            float headsailAreaRatio = GenoaAreaRatio)
         {
-            float mainFactor = hasMainsail
-                ? Mathf.Clamp01(mainsailHoist) * GetReefAreaMultiplier(reefLevel) * 0.55f
-                : 0f;
-            float headFactor = hasHeadsail
-                ? Mathf.Clamp01(headsailHoist) * 0.45f
-                : 0f;
-            return Mathf.Clamp01(mainFactor + headFactor);
+            return Mathf.Clamp01(mainsailHoist) * GetReefAreaMultiplier(reefLevel) * MainsailAreaRatio +
+                   Mathf.Clamp01(headsailHoist) * headsailAreaRatio;
         }
 
         public static float ComputeTrimEfficiency(float apparentWindAngleDeg, float sheetTrim)
@@ -87,9 +102,11 @@ namespace SailSim.Core
             int reefLevel,
             float jibeTwsThresholdKnots = 22f,
             float jibeMinAngleDeg = 155f,
-            float jibeMaxAngleDeg = 180f)
+            float jibeMaxAngleDeg = 180f,
+            float headsailAreaRatio = GenoaAreaRatio)
         {
-            float areaRatio = ComputeEffectiveSailAreaRatio(mainsailHoist, headsailHoist, reefLevel);
+            float areaRatio = ComputeEffectiveSailAreaRatio(
+                mainsailHoist, headsailHoist, reefLevel, headsailAreaRatio);
             float trimEfficiency = ComputeTrimEfficiency(apparentWindAngleDeg, averageSheetTrim);
             float effectiveAreaM2 = referenceSailAreaM2 * areaRatio;
             float awaRad = Mathf.Abs(apparentWindAngleDeg) * Mathf.Deg2Rad;
@@ -108,8 +125,8 @@ namespace SailSim.Core
             float estimatedHeelDeg = Mathf.Clamp(heelingMoment / rightingMomentPerDegNm, -42f, 42f);
             float estimatedLeewayDeg = Mathf.Clamp(sideForce / (vesselMassKg * keelLateralAreaM2 * 0.25f), 0f, 18f);
 
-            // Full sail and perfect trim reach the polar speed.
-            float estimatedSpeedKnots = Mathf.Max(0f, polarTargetSpeedKnots * areaRatio * (0.35f + 0.65f * trimEfficiency));
+            // Full sail and perfect trim reach the polar speed, and more area doesn't exceed it.
+            float estimatedSpeedKnots = Mathf.Max(0f, polarTargetSpeedKnots * Mathf.Min(areaRatio, 1f) * (0.35f + 0.65f * trimEfficiency));
 
             float absTwa = Mathf.Abs(trueWindAngleDeg);
             bool accidentalJibeRisk =

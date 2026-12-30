@@ -29,14 +29,32 @@ namespace SailSim.Boat
         public bool HasGenoa => hasGenoa;
         public bool HasGennakerSpinnaker => hasGennakerSpinnaker;
         public bool HasStormJib => hasStormJib;
-        public bool HasInboardEngine => hasInboardEngine;
-        public bool HasAnchor => hasAnchor;
+        public bool HasInboardEngine { get => hasInboardEngine; set => hasInboardEngine = value; }
+        public bool HasAnchor { get => hasAnchor; set => hasAnchor = value; }
 
-        public int InitialReefLevel => Mathf.Clamp(initialReefLevel, 0, 3);
+        public int InitialReefLevel
+        {
+            get => Mathf.Clamp(initialReefLevel, 0, 3);
+            set => initialReefLevel = Mathf.Clamp(value, 0, 3);
+        }
         public float InitialMainsailHoist => Mathf.Clamp01(initialMainsailHoist);
         public float InitialHeadsailHoist => Mathf.Clamp01(initialHeadsailHoist);
         public float InitialMainsailTrim => Mathf.Clamp01(initialMainsailTrim);
         public float InitialHeadsailTrim => Mathf.Clamp01(initialHeadsailTrim);
+
+        public HarborLoadoutConfig Clone() => (HarborLoadoutConfig)MemberwiseClone();
+
+        public void SetSail(SailSelection sail, bool onBoard)
+        {
+            switch (sail)
+            {
+                case SailSelection.Mainsail: hasMainsail = onBoard; break;
+                case SailSelection.Jib: hasJib = onBoard; break;
+                case SailSelection.Genoa: hasGenoa = onBoard; break;
+                case SailSelection.GennakerSpinnaker: hasGennakerSpinnaker = onBoard; break;
+                case SailSelection.StormJib: hasStormJib = onBoard; break;
+            }
+        }
 
         public bool HasSail(SailSelection sail)
         {

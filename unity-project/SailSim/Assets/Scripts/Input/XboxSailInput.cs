@@ -19,6 +19,8 @@ namespace SailSim.Input
         public float SheetTrimDelta { get; private set; }
         /// <summary>Positive hoists, negative lowers.</summary>
         public float HalyardDelta { get; private set; }
+        /// <summary>1 on the frame D-pad up is pressed, -1 for down. Used by menus.</summary>
+        public int HalyardStep { get; private set; }
         /// <summary>1 takes in a reef, -1 shakes one out, 0 otherwise.</summary>
         public int ReefStep { get; private set; }
         /// <summary>1 selects the next sheet, -1 the previous one, 0 otherwise.</summary>
@@ -46,6 +48,7 @@ namespace SailSim.Input
             SheetTrimDelta = ApplyDeadzone(pad.rightTrigger.ReadUnprocessedValue(), triggerThreshold)
                            - ApplyDeadzone(pad.leftTrigger.ReadUnprocessedValue(), triggerThreshold);
             HalyardDelta = Axis(pad.dpad.up.isPressed, pad.dpad.down.isPressed);
+            HalyardStep = Axis(pad.dpad.up.wasPressedThisFrame, pad.dpad.down.wasPressedThisFrame);
             ReefStep = Axis(pad.dpad.left.wasPressedThisFrame, pad.dpad.right.wasPressedThisFrame);
             SheetCycleStep = Axis(pad.rightShoulder.wasPressedThisFrame, pad.leftShoulder.wasPressedThisFrame);
             EnginePressed = pad.buttonSouth.wasPressedThisFrame;
@@ -69,7 +72,7 @@ namespace SailSim.Input
         {
             RudderInput = SheetTrimDelta = HalyardDelta = 0f;
             CameraOrbitDelta = Vector2.zero;
-            ReefStep = SheetCycleStep = 0;
+            HalyardStep = ReefStep = SheetCycleStep = 0;
             EnginePressed = AnchorPressed = ViewPressed = MenuPressed = false;
         }
     }
