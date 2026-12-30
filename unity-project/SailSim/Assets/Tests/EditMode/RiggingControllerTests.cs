@@ -39,13 +39,11 @@ namespace SailSim.Tests.EditMode
         [Test]
         public void AdjustHalyard_ChangesHeadsailOnlyAfterLoweringTheOldOne()
         {
-            riggingController.CycleSheetTarget(1); // Jib, while the genoa is up.
-            riggingController.AdjustHalyard(1f);
-            Assert.AreEqual(SailSelection.Genoa, riggingController.SetHeadsail);
-
             riggingController.CycleSheetTarget(1);
+            Assert.AreEqual(SailSelection.Genoa, riggingController.ActiveSheetTarget, "Skips the jib while the genoa is up.");
             riggingController.AdjustHalyard(-1f);
             riggingController.CycleSheetTarget(-1);
+            Assert.AreEqual(SailSelection.Jib, riggingController.ActiveSheetTarget);
             riggingController.AdjustHalyard(1f);
             Assert.AreEqual(SailSelection.Jib, riggingController.SetHeadsail);
             Assert.AreEqual(1f, riggingController.HeadsailHoist);

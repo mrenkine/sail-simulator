@@ -36,6 +36,7 @@ namespace SailSim.Boat
             BuildCoachroof();
             BuildCockpit();
             BuildRails();
+            BuildAnchor();
             BuildRigging();
             BuildUnderwater();
             for (int i = 0; i < wheels.Length; i++) wheels[i] = BuildWheel(i == 0 ? -0.62f : 0.62f);
@@ -347,10 +348,9 @@ namespace SailSim.Boat
                 Wires(previous, bowPost);
                 steel.Path(tube, bowPost, bowPost + Vector3.up * height, tip, new Vector3(side * 0.1f, Sheer(4.8f), 4.8f));
             }
-            // The anchor on its roller.
-            steel.Tube(new Vector3(0f, Sheer(BowZ) + 0.05f, 4.7f), new Vector3(0f, Sheer(BowZ) + 0.02f, BowZ + 0.22f), 0.03f);
-            steel.Quad(new Vector3(-0.17f, Sheer(BowZ) - 0.03f, BowZ + 0.02f), new Vector3(0f, Sheer(BowZ) - 0.22f, BowZ + 0.3f),
-                new Vector3(0.17f, Sheer(BowZ) - 0.03f, BowZ + 0.02f), new Vector3(0f, Sheer(BowZ) + 0.03f, BowZ + 0.1f));
+            // The roller that carries the anchor.
+            foreach (float side in new[] { -0.07f, 0.07f })
+                steel.Tube(new Vector3(side, Sheer(BowZ) + 0.03f, 4.8f), new Vector3(side, Sheer(BowZ) + 0.03f, BowZ + 0.24f), 0.025f);
             Add("Rails", steel, Steel);
 
             static Vector3 Post(float z, float side) => new(side * (HalfBeam(z) - 0.06f), Sheer(z), z);
@@ -360,6 +360,25 @@ namespace SailSim.Boat
                 steel.Tube(a + Vector3.up * height, b + Vector3.up * height, wire, 3);
                 steel.Tube(a + Vector3.up * height * 0.5f, b + Vector3.up * height * 0.5f, wire, 3);
             }
+        }
+
+        /// <summary>A plough anchor that hangs down from its ring.</summary>
+        private void BuildAnchor()
+        {
+            var mesh = new PartsMesh();
+            Vector3 neck = new(0f, -0.78f, 0f), point = new(0f, -0.62f, -0.42f), heel = new(0f, -0.95f, 0.06f);
+            mesh.Tube(Vector3.zero, neck, 0.035f);
+            foreach (float side in new[] { -1f, 1f })
+            {
+                var wing = new Vector3(side * 0.24f, -0.74f, 0.1f);
+                mesh.Quad(neck, point, heel, wing);
+                mesh.Quad(neck, wing, heel, point);
+                mesh.Tube(wing, point, 0.02f);
+                mesh.Tube(wing, heel, 0.02f);
+            }
+            mesh.Tube(heel, point, 0.03f);
+            Transform anchorModel = Add("Anchor", mesh, Steel);
+            gameObject.AddComponent<AnchorView>().Set(GetComponentInParent<Anchor>(), anchorModel, material);
         }
 
         private void BuildRigging()

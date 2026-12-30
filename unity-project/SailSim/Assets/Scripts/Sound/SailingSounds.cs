@@ -12,8 +12,8 @@ namespace SailSim.Sound
         [SerializeField, Range(0f, 1f)] private float masterVolume = 0.8f;
 
         private AudioSource wind, howl, mainFlogging, headFlogging, winch, rope, thud;
+        private Anchor anchor;
         private float mainTrim, headTrim, mainHoist, headHoist;
-        private int leewardSide;
         private bool mainWasFlogging, headWasFlogging;
 
         public float WindVolume => wind.volume;
@@ -23,6 +23,7 @@ namespace SailSim.Sound
 
         private void Awake()
         {
+            anchor = physicsEngine.GetComponent<Anchor>();
             wind = Play("Wind", SoundSynth.Wind());
             howl = Play("Howl", SoundSynth.Howl());
             float[] flogging = SoundSynth.Flogging();
@@ -36,6 +37,13 @@ namespace SailSim.Sound
         }
 
         private void Start() => Remember();
+
+        private void OnEnable() => physicsEngine.BoomStopped += OnBoomStopped;
+
+        private void OnDisable()
+        {
+            if (physicsEngine != null) physicsEngine.BoomStopped -= OnBoomStopped;
+        }
 
         private void OnDestroy()
         {
@@ -67,23 +75,20 @@ namespace SailSim.Sound
             mainFlogging.pitch = Mathf.Lerp(0.75f, 1.25f, knots / 35f);
 
             // Hauling a sheet turns the winch. Easing one, or moving a halyard or the furler, runs rope.
-            bool hauling = rigging.MainsailTrim < mainTrim || rigging.HeadsailTrim < headTrim;
-            bool running = rigging.MainsailTrim > mainTrim || rigging.HeadsailTrim > headTrim ||
+            // The windlass sounds like the winch, and the chain runs out like rope.
+            bool hauling = rigging.MainsailTrim < mainTrim || rigging.HeadsailTrim < headTrim ||
+                           anchor.State == AnchorState.Weighing;
+            bool running = anchor.State == AnchorState.Lowering || rigging.MainsailTrim > mainTrim || rigging.HeadsailTrim > headTrim ||
                            !Mathf.Approximately(rigging.MainsailHoist, mainHoist) ||
                            !Mathf.Approximately(rigging.HeadsailHoist, headHoist);
             Fade(winch, hauling ? 0.35f : 0f, 12f);
             Fade(rope, running ? 0.25f : 0f, 12f);
 
-            // The boom slams across, or a flogging sail suddenly fills.
+            // A flogging sail suddenly fills. The boom makes its own thud when the sheet stops it.
             bool mainFlogs = mainFlog > 0.15f, headFlogs = headFlog > 0.15f;
-            bool crossed = leewardSide != 0 && leewardSide != physicsEngine.LeewardSide && rigging.MainsailHoist > 0.1f;
             bool filled = (mainWasFlogging && physicsEngine.Mainsail.Fill > 0.9f) ||
                           (headWasFlogging && physicsEngine.Headsail.Fill > 0.9f);
-            if (crossed || filled)
-            {
-                thud.pitch = Random.Range(0.85f, 1.1f);
-                thud.PlayOneShot(thud.clip, masterVolume * Mathf.Clamp01(knots / 25f) * (crossed ? 1f : 0.5f));
-            }
+            if (filled) Thud(0.5f * Mathf.Clamp01(knots / 25f));
             // Keep waiting until the sail has filled completely.
             mainWasFlogging = mainFlogs || (mainWasFlogging && physicsEngine.Mainsail.Fill <= 0.9f);
             headWasFlogging = headFlogs || (headWasFlogging && physicsEngine.Headsail.Fill <= 0.9f);
@@ -96,7 +101,17 @@ namespace SailSim.Sound
             headTrim = rigging.HeadsailTrim;
             mainHoist = rigging.MainsailHoist;
             headHoist = rigging.HeadsailHoist;
-            leewardSide = physicsEngine.LeewardSide;
+        }
+
+        private void OnBoomStopped(float degPerSecond)
+        {
+            if (degPerSecond > 40f && rigging.MainsailHoist > 0.1f) Thud(Mathf.Clamp01(degPerSecond / 200f));
+        }
+
+        private void Thud(float volume)
+        {
+            thud.pitch = Random.Range(0.85f, 1.1f);
+            thud.PlayOneShot(thud.clip, masterVolume * volume);
         }
 
         private static float Flogging(SailTrimState sail, float hoist, float knots) =>

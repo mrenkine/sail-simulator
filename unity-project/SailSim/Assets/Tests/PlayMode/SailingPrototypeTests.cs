@@ -104,21 +104,34 @@ namespace SailSim.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Sheet_StopsAmidshipsThenBacksTheSailToWindward()
+        public IEnumerator HoldingTheTrigger_TakesTheBoomAcrossAndTheWindBringsItBack()
         {
             StartSailing();
             Time.timeScale = 1f;
             rigging.AdjustActiveSheet(-0.45f);
-            var haul = new GamepadState { leftTrigger = 1f };
-            InputSystem.QueueStateEvent(pad, haul);
-            yield return new WaitForSeconds(1f);
-            Assert.AreEqual(0f, rigging.MainsailTrim, "Should stop amidships.");
-            InputSystem.QueueStateEvent(pad, new GamepadState());
-            yield return new WaitForSeconds(0.2f);
-            InputSystem.QueueStateEvent(pad, haul);
-            yield return new WaitForSeconds(1.5f);
-            Assert.IsTrue(rigging.MainsailBacked);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(2.5f);
+            Assert.IsTrue(rigging.MainsailBacked, "Should not get stuck amidships.");
             Assert.Less(boat.Mainsail.AngleDeg, -20f, "Should be out to starboard, against the wind.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(2.5f);
+            Assert.IsFalse(rigging.MainsailBacked);
+            Assert.Greater(boat.Mainsail.AngleDeg, 20f, "The wind should swing it back to port.");
+        }
+
+        [UnityTest]
+        public IEnumerator WingOnWing_StaysWithoutHolding()
+        {
+            StartSailing();
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, Weather.WindDirectionDeg + 180f, 0f);
+            Time.timeScale = 1f;
+            rigging.CycleSheetTarget(1);
+            Assert.AreEqual(SailSelection.Genoa, rigging.ActiveSheetTarget, "Should skip the jib while the genoa is out.");
+            rigging.AdjustActiveSheet(-1.3f);
+            yield return new WaitForSeconds(2f);
+            Assert.IsTrue(rigging.HeadsailBacked);
+            Assert.Less(boat.Headsail.AngleDeg * boat.Mainsail.AngleDeg, 0f, "One sail on each side.");
         }
 
         [UnityTest]
@@ -127,7 +140,12 @@ namespace SailSim.Tests.PlayMode
             StartSailing();
             LowerSails();
             rigging.AdjustHalyard(1f);
-            rigging.AdjustActiveSheet(-1f);
+            rigging.AdjustActiveSheet(-0.4f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            // Close to the wind, where a backed headsail is used to bear away.
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, Weather.WindDirectionDeg - 40f, 0f);
+            yield return new WaitForFixedUpdate();
+            yield return null;
             float before = boat.HeadingDeg;
             yield return new WaitForSeconds(15f);
             Report("genoa backed, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
@@ -222,7 +240,8 @@ namespace SailSim.Tests.PlayMode
             Assert.IsFalse(Lamp("Port light").enabled, "Can't be seen from astern.");
 
             rigging.ToggleAnchor();
-            yield return new WaitForSeconds(0.2f);
+            Time.timeScale = 10f;
+            yield return new WaitForSeconds(10f);
             Assert.IsTrue(Lamp("Anchor light").enabled);
             Assert.IsFalse(Lamp("Stern light").enabled);
         }
@@ -250,6 +269,34 @@ namespace SailSim.Tests.PlayMode
             Report("drifting after raising the anchor");
             Assert.AreEqual(AnchorState.Raised, anchor.State);
             Assert.Greater(boat.BoatSpeedOverGroundKnots, 0.2f, "Should drift downwind.");
+        }
+
+        [UnityTest]
+        public IEnumerator Anchor_IsSeenGoingDownAndComingUp()
+        {
+            var anchor = boat.GetComponent<Anchor>();
+            var view = boat.GetComponentInChildren<AnchorView>();
+            StartSailing();
+            LowerSails();
+            Time.timeScale = 1f;
+            yield return null;
+            float stowed = view.AnchorPosition.y - boat.transform.position.y;
+            Assert.Greater(stowed, 1f, "Should start on the bow.");
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(1.5f);
+            Assert.AreEqual(AnchorState.Lowering, anchor.State);
+            Assert.That(view.AnchorPosition.y - boat.transform.position.y, Is.InRange(0f, stowed - 0.2f), "Should hang above the water.");
+            Time.timeScale = 10f;
+            yield return new WaitForSeconds(15f);
+            Assert.AreEqual(AnchorState.Holding, anchor.State);
+            Assert.Less(view.AnchorPosition.y, -4f, "Should lie on the bottom.");
+
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(AnchorState.Weighing, anchor.State);
+            yield return new WaitForSeconds(20f);
+            Assert.AreEqual(AnchorState.Raised, anchor.State);
+            Assert.AreEqual(stowed, view.AnchorPosition.y - boat.transform.position.y, 0.6f, "Should be back on the bow.");
         }
 
         private void LowerSails()

@@ -8,7 +8,11 @@ namespace SailSim.Boat
         Holding,
         Dragging,
         /// <summary>The water is too deep for the chain to reach the bottom.</summary>
-        Hanging
+        Hanging,
+        /// <summary>On the way down.</summary>
+        Lowering,
+        /// <summary>On the way up, no longer holding.</summary>
+        Weighing
     }
 
     /// <summary>Holds the bow to a point on the seabed, and drags when the pull is too strong.</summary>
@@ -16,6 +20,8 @@ namespace SailSim.Boat
     public sealed class Anchor : MonoBehaviour
     {
         private const float FullHoldingScope = 5f;
+        /// <summary>From the bow roller down to the water.</summary>
+        private const float RollerHeightMeters = 1.4f;
 
         [SerializeField] private RiggingController rigging;
         [SerializeField] private Grounding grounding;
@@ -27,11 +33,16 @@ namespace SailSim.Boat
         [SerializeField] private float dampingNewtonsPerMeterPerSecond = 2000f;
 
         private Rigidbody body;
-        private Vector2 seabedPoint;
         private float swingRadius;
         private float holdingNewtons;
 
         public AnchorState State { get; private set; }
+        /// <summary>How far the anchor is below the bow roller.</summary>
+        public float LoweredMeters { get; private set; }
+        /// <summary>Where the anchor lies: x is east and y is north.</summary>
+        public Vector2 SeabedPoint { get; private set; }
+        /// <summary>0 when the chain hangs slack from the bow and 1 when it is stretched out.</summary>
+        public float ChainTension { get; private set; }
 
         private void Awake() => body = GetComponent<Rigidbody>();
 
@@ -39,36 +50,53 @@ namespace SailSim.Boat
         {
             if (!rigging.AnchorDeployed)
             {
-                State = AnchorState.Raised;
+                Move(0f);
+                State = LoweredMeters > 0f ? AnchorState.Weighing : AnchorState.Raised;
                 return;
             }
 
             Vector3 bow = transform.TransformPoint(new Vector3(0f, body.centerOfMass.y, bowOffsetMeters));
-            // An anchor that hangs free bites once the boat reaches shallower water.
-            if (State is AnchorState.Raised or AnchorState.Hanging) Drop(new Vector2(bow.x, bow.z));
-            if (State != AnchorState.Hanging) Pull(bow);
+            if (State is AnchorState.Holding or AnchorState.Dragging) Pull(bow);
+            else Lower(new Vector2(bow.x, bow.z));
         }
 
-        private void Drop(Vector2 position)
+        /// <summary>Lowers the anchor until it bites. One that hangs free bites in shallower water.</summary>
+        private void Lower(Vector2 position)
         {
             float depth = Mathf.Max(1f, grounding.DepthMeters);
             float chain = ChainLength(depth, chainOnBoardMeters);
-            if (chain <= depth)
+            bool reaches = chain > depth;
+            float lowest = reaches ? depth + RollerHeightMeters : chainOnBoardMeters;
+            Move(lowest);
+            if (LoweredMeters < lowest)
+            {
+                State = AnchorState.Lowering;
+                return;
+            }
+            if (!reaches)
             {
                 State = AnchorState.Hanging;
                 return;
             }
 
-            seabedPoint = position;
+            SeabedPoint = position;
             swingRadius = Mathf.Sqrt(chain * chain - depth * depth);
             holdingNewtons = maxHoldingNewtons * HoldingFactor(chain / depth);
             State = AnchorState.Holding;
         }
 
+        /// <summary>Slow while it can be seen above the water, and faster below so that nobody has to wait.</summary>
+        private void Move(float target)
+        {
+            float speed = LoweredMeters < RollerHeightMeters + 0.5f ? 0.6f : 2.5f;
+            LoweredMeters = Mathf.MoveTowards(LoweredMeters, target, speed * Time.fixedDeltaTime);
+        }
+
         private void Pull(Vector3 bow)
         {
             State = AnchorState.Holding;
-            Vector2 toAnchor = seabedPoint - new Vector2(bow.x, bow.z);
+            Vector2 toAnchor = SeabedPoint - new Vector2(bow.x, bow.z);
+            ChainTension = Mathf.Clamp01(toAnchor.magnitude / swingRadius);
             float stretch = toAnchor.magnitude - swingRadius;
             if (stretch <= 0f) return;
 
@@ -77,7 +105,7 @@ namespace SailSim.Boat
             if (stretch > maxStretch)
             {
                 State = AnchorState.Dragging;
-                seabedPoint -= direction * (stretch - maxStretch);
+                SeabedPoint -= direction * (stretch - maxStretch);
                 stretch = maxStretch;
             }
 

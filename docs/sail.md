@@ -35,7 +35,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Mapeo base del mando Xbox (Confirmado):**  
     * **Stick izquierdo:** Timón / caña (babor / estribor).  
     * **Stick derecho:** Cámara orbital en tercera persona.  
-    * **Gatillos (LT / RT):** Cazar / lascar la escota activa (mayor o proa). Al cazar, la vela se detiene al centro; volviendo a pulsar LT se acuartela a barlovento. Con el motor seleccionado: menos / más gas, con parada en punto muerto.  
+    * **Gatillos (LT / RT):** Cazar / lascar la escota activa (mayor o proa). Manteniendo LT más allá del centro, la vela se acuartela a barlovento; al soltar, el viento la devuelve a sotavento (en popa se queda, a orejas de burro). Con el motor seleccionado: menos / más gas, con parada en punto muerto.  
     * **LB / RB:** Cambiar qué escota o maniobra estás controlando (velas a bordo y, con el motor en marcha, el gas).  
     * **Cruceta (D-Pad):** Izado/arriado de drizas, o desenrollar/enrollar la génova (arriba/abajo) y toma de rizos (izq./der.).  
     * **Botones (A/B/X/Y):** Motor auxiliar, ancla, alternar vista/zoom y menú de meteo/puerto.  
