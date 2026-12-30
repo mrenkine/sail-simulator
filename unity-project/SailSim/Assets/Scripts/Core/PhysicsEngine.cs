@@ -92,16 +92,16 @@ namespace SailSim.Core
         {
             sailState = default;
             if (weatherProvider == null) return;
-            var weather = weatherProvider.ActiveSnapshot;
+            float windKnots = weatherProvider.WindSpeedKnots, windFromDeg = weatherProvider.WindDirectionDeg;
             float heading = transform.eulerAngles.y;
             ApparentWind.Compute(
-                weather.windSpeedKnots, weather.windDirectionDeg, heading,
+                windKnots, windFromDeg, heading,
                 forwardSpeed / HullDynamics.KnotsToMetersPerSecond,
                 out apparentWindSpeedKnots, out apparentWindAngleDeg);
 
-            float trueWindAngleDeg = Mathf.DeltaAngle(heading, weather.windDirectionDeg);
+            float trueWindAngleDeg = Mathf.DeltaAngle(heading, windFromDeg);
             float polarTargetSpeedKnots = polarTable != null
-                ? polarTable.EvaluateTargetSpeedKnots(weather.windSpeedKnots, trueWindAngleDeg)
+                ? polarTable.EvaluateTargetSpeedKnots(windKnots, trueWindAngleDeg)
                 : 0f;
 
             int reefLevel = riggingController != null ? riggingController.ReefLevel : 0;
@@ -131,7 +131,7 @@ namespace SailSim.Core
             float jibeMax = (jibeRange != null && jibeRange.Length >= 2) ? jibeRange[1] : 180f;
 
             sailState = sailAerodynamics.Evaluate(
-                weather.windSpeedKnots, trueWindAngleDeg, polarTargetSpeedKnots,
+                windKnots, trueWindAngleDeg, polarTargetSpeedKnots,
                 apparentWindSpeedKnots, apparentWindAngleDeg, mainsailHoist, headsailHoist,
                 efficiency, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
             accidentalJibeRisk = sailState.accidentalJibeRisk;

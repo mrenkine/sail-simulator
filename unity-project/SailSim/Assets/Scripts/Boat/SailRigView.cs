@@ -14,10 +14,10 @@ namespace SailSim.Boat
         private const int SideVertexCount = (ChordSteps + 1) * (HeightSteps + 1);
         private const float FullPressureKnots = 8f;
 
-        private static readonly Vector3 Gooseneck = new(0f, 1.9f, 1f);
-        private static readonly Vector3 ForestayBottom = new(0f, 0.9f, 4.9f);
+        private static readonly Vector3 Gooseneck = new(0f, 2.35f, 1f);
+        private static readonly Vector3 ForestayBottom = new(0f, 1.42f, 4.92f);
         private static readonly Vector3 ForestayTop = new(0f, 12.8f, 1.1f);
-        private const float MainLuffMeters = 11.2f;
+        private const float MainLuffMeters = 10.7f;
         private const float BoomLengthMeters = 4.2f;
 
         // Rows of the sail mesh that carry telltales.
@@ -29,7 +29,6 @@ namespace SailSim.Boat
         [SerializeField] private PhysicsEngine physicsEngine;
         [SerializeField] private Transform boom;
         [SerializeField] private Material sailMaterial;
-        [Tooltip("Unlit, so that the telltales show against the sail.")]
         [SerializeField] private Material telltaleMaterial;
         [SerializeField] private float swingDegPerSecond = 90f;
 
@@ -184,6 +183,7 @@ namespace SailSim.Boat
             telltale.positionCount = TelltalePoints;
             telltale.widthMultiplier = 0.07f;
             telltale.sharedMaterial = telltaleMaterial;
+            telltale.generateLightingData = true;
             telltale.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             var properties = new MaterialPropertyBlock();
             properties.SetColor("_Color", port ? new Color(0.9f, 0.1f, 0.1f) : new Color(0f, 0.6f, 0.2f));

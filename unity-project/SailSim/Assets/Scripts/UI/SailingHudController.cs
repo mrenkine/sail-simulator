@@ -36,7 +36,7 @@ namespace SailSim.UI
         private Label mainsail, headsail, engine, triggers;
         private BarRow mainHoist, mainSheet, headHoist, headSheet, throttle;
         private TelltaleRow mainTelltales, headTelltales;
-        private Label windTitle;
+        private Label windTitle, gusts;
 
         private void Start()
         {
@@ -51,6 +51,7 @@ namespace SailSim.UI
             winds.Add(windTitle = Gauge.CreateLabel(17f, Gauge.Muted));
             winds.Add(apparentWind = Gauge.CreateLabel(21f, Gauge.Orange));
             winds.Add(trueWind = Gauge.CreateLabel(21f, Gauge.Blue));
+            winds.Add(gusts = Gauge.CreateLabel(19f, Gauge.Muted));
 
             Place(headingTape = new HeadingTape(), left: 960f - 310f, top: MarginY);
             warnings = Gauge.CreateLabel(32f, Gauge.Red);
@@ -92,13 +93,15 @@ namespace SailSim.UI
         {
             float heading = physicsEngine.HeadingDeg;
             MarineWeatherSnapshot weather = weatherProvider.ActiveSnapshot;
-            float trueAngle = Mathf.DeltaAngle(heading, weather.windDirectionDeg);
+            float trueAngle = Mathf.DeltaAngle(heading, weatherProvider.WindDirectionDeg);
 
             windDial.Set(heading, physicsEngine.ApparentWindAngleDeg, trueAngle);
             windTitle.text = Localization.Pick("WIND VANE AND ANEMOMETER", "VELETA Y ANEMÓMETRO");
             apparentWind.text = Localization.Pick("Apparent", "Aparente") +
                 Wind(physicsEngine.ApparentWindSpeedKnots, physicsEngine.ApparentWindAngleDeg);
-            trueWind.text = Localization.Pick("True", "Real") + Wind(weather.windSpeedKnots, trueAngle);
+            trueWind.text = Localization.Pick("True", "Real") + Wind(weatherProvider.WindSpeedKnots, trueAngle);
+            gusts.text = Localization.Format(
+                $"Gusts to {weather.gustSpeedKnots:0} kn", $"Rachas de {weather.gustSpeedKnots:0} kn");
             headingTape.Set(heading);
             inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, sailInput.RudderInput);
             Vector3 position = physicsEngine.transform.position;

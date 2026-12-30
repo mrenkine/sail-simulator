@@ -23,6 +23,8 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
 * **Meteorología y Entorno:**  
   * **Modo tiempo real:** Consulta e integración de condiciones meteorológicas reales del enclave geográfico seleccionado (intensidad y dirección del viento, estado de la mar/olas, visibilidad, nubosidad y ciclo horario local).  
   * **Modo manual / forzado:** Herramienta de anulación de parámetros ambientales para definir libremente viento, estado del mar, oleaje, precipitaciones y franja horaria.  
+  * **Rachas y roles:** El viento sube hasta la racha prevista, afloja y rola unos grados.  
+  * **Día y noche:** Sol, crepúsculo, luna y estrellas según la hora. El barco lleva encendidas sus luces de navegación (o la de fondeo) entre la puesta y la salida del sol.  
 * **Catálogo inicial y físicas (Confirmado):**  
   * **Tipo de embarcación inicial (MVP):** Velero monocasco.  
   * **Realismo físico:** Simulación completa de todas las variables físicas (diagramas de polares de velocidad, escora, deriva, viento aparente vs. viento real, riesgo de trasluchada involuntaria y calado).  

@@ -63,7 +63,25 @@ namespace SailSim.Environment
             set => cachePath = value;
         }
 
+        /// <summary>The forecast or the weather chosen in the menu. Its wind is an average.</summary>
         public MarineWeatherSnapshot ActiveSnapshot => activeSnapshot;
+        /// <summary>The wind at this moment, with its gusts, lulls and shifts.</summary>
+        public float WindSpeedKnots
+        {
+            get
+            {
+                GustModel.Evaluate(activeSnapshot.windSpeedKnots, activeSnapshot.gustSpeedKnots, Time.time, out float knots, out _);
+                return knots;
+            }
+        }
+        public float WindDirectionDeg
+        {
+            get
+            {
+                GustModel.Evaluate(activeSnapshot.windSpeedKnots, activeSnapshot.gustSpeedKnots, Time.time, out _, out float shift);
+                return Mathf.Repeat(activeSnapshot.windDirectionDeg + shift, 360f);
+            }
+        }
         public bool IsManual => useManualOverride;
         public WeatherStatus Status { get; private set; } = WeatherStatus.Manual;
         /// <summary>When the weather was downloaded, if Status is OfflineSaved.</summary>

@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using SailSim.Boat;
 using SailSim.Core;
+using SailSim.Environment;
 using SailSim.Sound;
 using SailSim.UI;
 using SailSim.World;
@@ -39,8 +40,14 @@ namespace SailSim.Tests.PlayMode
             yield return null;
         }
 
+        private static WeatherProvider Weather => Object.FindAnyObjectByType<WeatherProvider>();
+
         private void StartSailing()
         {
+            // Steady wind, so that the results don't depend on when a gust arrives.
+            MarineWeatherSnapshot steady = Weather.ActiveSnapshot;
+            steady.gustSpeedKnots = steady.windSpeedKnots;
+            Weather.SetManualWeather(steady);
             menu.CastOff();
             Time.timeScale = 10f;
         }
@@ -176,6 +183,48 @@ namespace SailSim.Tests.PlayMode
             float before = masthead.CupsAngleDeg;
             yield return null;
             Assert.AreNotEqual(before, masthead.CupsAngleDeg);
+        }
+
+        [UnityTest]
+        public IEnumerator Gusts_ReachTheBoat()
+        {
+            menu.CastOff();
+            Time.timeScale = 10f;
+            float least = 100f, most = 0f;
+            for (float until = Time.time + 90f; Time.time < until;)
+            {
+                least = Mathf.Min(least, boat.HeelAngleDeg);
+                if (Time.timeSinceLevelLoad > 20f) most = Mathf.Max(most, boat.HeelAngleDeg);
+                yield return null;
+            }
+            Report($"gusts, most heel {most:0.0}");
+            Assert.Greater(most, 12.5f, "Gusts should heel the boat more than the steady wind does.");
+        }
+
+        [UnityTest]
+        public IEnumerator Night_TurnsOnTheRightLights()
+        {
+            var dayNight = Object.FindAnyObjectByType<DayNight>();
+            Renderer Lamp(string name) => boat.GetComponentsInChildren<Renderer>(true).Single(r => r.name == name);
+            StartSailing();
+            Time.timeScale = 1f;
+            yield return null;
+            Assert.IsFalse(dayNight.IsNight);
+            Assert.IsFalse(Lamp("Stern light").enabled);
+
+            MarineWeatherSnapshot night = Weather.ActiveSnapshot;
+            night.localHourOfDay = 0f;
+            Weather.SetManualWeather(night);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(dayNight.IsNight);
+            Assert.IsTrue(Lamp("Stern light").enabled, "The camera starts astern.");
+            Assert.IsFalse(Lamp("Port light").enabled, "Can't be seen from astern.");
+
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsTrue(Lamp("Anchor light").enabled);
+            Assert.IsFalse(Lamp("Stern light").enabled);
         }
 
         [UnityTest]
