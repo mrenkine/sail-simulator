@@ -9,12 +9,13 @@ namespace SailSim.UI
     {
         [SerializeField] private PhysicsEngine physicsEngine;
         [SerializeField] private RiggingController rigging;
+        [SerializeField] private Grounding grounding;
 
         private GUIStyle style;
 
         private void OnGUI()
         {
-            if (physicsEngine == null || rigging == null) return;
+            if (physicsEngine == null || rigging == null || grounding == null) return;
             style ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft };
             style.fontSize = Mathf.Max(12, Screen.height / 45);
 
@@ -22,6 +23,7 @@ namespace SailSim.UI
                 $"Heading {physicsEngine.HeadingDeg:000}°   Speed {physicsEngine.BoatSpeedOverGroundKnots:0.0} kn\n" +
                 $"Apparent wind {physicsEngine.ApparentWindSpeedKnots:0.0} kn at {physicsEngine.ApparentWindAngleDeg:0}°\n" +
                 $"Heel {physicsEngine.HeelAngleDeg:0}°   Leeway {physicsEngine.LeewayAngleDeg:0.0}°\n" +
+                $"Depth {grounding.DepthMeters:0.0} m{(grounding.IsAground ? "   AGROUND" : "")}\n" +
                 $"Sheet: {rigging.ActiveSheetTarget}   Main {rigging.MainsailTrim:P0}   Head {rigging.HeadsailTrim:P0} eased\n" +
                 $"Hoist: Main {rigging.MainsailHoist:P0}   {rigging.SetHeadsail} {rigging.HeadsailHoist:P0}   Reefs {rigging.ReefLevel}\n" +
                 $"Engine {(rigging.EngineEngaged ? "on" : "off")}" +

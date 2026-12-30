@@ -3,6 +3,7 @@ using NUnit.Framework;
 using SailSim.Boat;
 using SailSim.Core;
 using SailSim.UI;
+using SailSim.World;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
@@ -131,5 +132,19 @@ namespace SailSim.Tests.PlayMode
             $"[sail test] {label}: {boat.BoatSpeedOverGroundKnots:0.00} kn, heel {boat.HeelAngleDeg:0.0}, " +
             $"leeway {boat.LeewayAngleDeg:0.0}, AWS {boat.ApparentWindSpeedKnots:0.0}, AWA {boat.ApparentWindAngleDeg:0}, " +
             $"y {boat.transform.position.y:0.00}, pitch {Mathf.DeltaAngle(0f, boat.transform.eulerAngles.x):0.0}");
+
+        [UnityTest]
+        public IEnumerator ShallowWater_StopsTheBoat()
+        {
+            StartSailing();
+            yield return new WaitForSeconds(20f);
+            float sailing = boat.BoatSpeedOverGroundKnots;
+            Object.FindAnyObjectByType<BathymetryLoader>().LoadBathymetry(
+                @"{""hazards"": [{ ""position_xz"": [0, 0], ""radius_meters"": 5000, ""depth_meters"": 1 }]}");
+            yield return new WaitForSeconds(10f);
+            Report("aground");
+            Assert.IsTrue(boat.GetComponent<Grounding>().IsAground);
+            Assert.Less(boat.BoatSpeedOverGroundKnots, sailing * 0.3f);
+        }
     }
 }

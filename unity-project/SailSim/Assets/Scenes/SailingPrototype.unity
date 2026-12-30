@@ -161,6 +161,7 @@ GameObject:
   - component: {fileID: 229536595}
   - component: {fileID: 229536594}
   - component: {fileID: 229536593}
+  - component: {fileID: 229536596}
   m_Layer: 0
   m_Name: Environment
   m_TagString: Untagged
@@ -204,6 +205,7 @@ MonoBehaviour:
     windDirectionDeg: 90
     waveHeightMeters: 0.6
     wavePeriodSeconds: 5.4
+    waveDirectionDeg: 90
     cloudCoverNormalized: 0.35
     precipitationMmPerHour: 0
     localHourOfDay: 12
@@ -214,10 +216,13 @@ MonoBehaviour:
     windDirectionDeg: 0
     waveHeightMeters: 0
     wavePeriodSeconds: 0
+    waveDirectionDeg: 0
     cloudCoverNormalized: 0
     precipitationMmPerHour: 0
     localHourOfDay: 0
     isManualOverride: 0
+  latitude: 41.133
+  longitude: 1.404
 --- !u!4 &229536595
 Transform:
   m_ObjectHideFlags: 0
@@ -233,6 +238,20 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &229536596
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 229536592}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1c62d963c9842e5a8334a8ee0843ccc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.World.BathymetryLoader
+  bathymetryFileName: torredembarra_bathymetry.json
+  defaultDepthMeters: 12
 --- !u!1 &314757117
 GameObject:
   m_ObjectHideFlags: 0
@@ -705,6 +724,7 @@ GameObject:
   - component: {fileID: 1625481802}
   - component: {fileID: 1625481801}
   - component: {fileID: 1625481810}
+  - component: {fileID: 1625481811}
   m_Layer: 0
   m_Name: Boat
   m_TagString: Untagged
@@ -746,6 +766,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: SailSim::SailSim.UI.TelemetryOverlay
   physicsEngine: {fileID: 1625481802}
   rigging: {fileID: 1625481807}
+  grounding: {fileID: 1625481811}
 --- !u!114 &1625481802
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -954,6 +975,21 @@ MonoBehaviour:
     initialHeadsailHoist: 1
     initialMainsailTrim: 0.5
     initialHeadsailTrim: 0.5
+--- !u!114 &1625481811
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625481799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5d4e6d372d46f26d091484853f3489f2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.Boat.Grounding
+  bathymetry: {fileID: 229536596}
+  draftMeters: 1.95
+  bottomDragPerSecond: 4
 --- !u!1 &1735786310
 GameObject:
   m_ObjectHideFlags: 0

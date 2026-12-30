@@ -31,16 +31,17 @@ namespace SailSim.Environment
         {
             float height = defaultWaveHeightMeters;
             float period = defaultWavePeriodSeconds;
-            if (weatherProvider != null && weatherProvider.ActiveSnapshot.waveHeightMeters > 0.01f)
+            float fromDeg = waveDirectionDeg;
+            if (weatherProvider != null)
             {
                 height = weatherProvider.ActiveSnapshot.waveHeightMeters;
                 period = Mathf.Max(2.0f, weatherProvider.ActiveSnapshot.wavePeriodSeconds);
-                waveDirectionDeg = weatherProvider.ActiveSnapshot.windDirectionDeg;
+                fromDeg = weatherProvider.ActiveSnapshot.waveDirectionDeg;
             }
             amplitude = height * 0.5f;
             angularFreq = (2f * Mathf.PI) / Mathf.Max(1.0f, period);
             waveNumber = (angularFreq * angularFreq) / Gravity;
-            dir = TravelDirection(waveDirectionDeg);
+            dir = TravelDirection(fromDeg);
         }
 
         /// <summary>Unit vector (x = east, y = north) in which waves coming from the given bearing travel.</summary>

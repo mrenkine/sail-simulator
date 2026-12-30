@@ -56,6 +56,11 @@ namespace SailSim.UI
                 _ => loadout.HasAnchor = !loadout.HasAnchor));
             rows.Add(new Row(() => $"Reefs at start: {loadout.InitialReefLevel}",
                 step => loadout.InitialReefLevel = (loadout.InitialReefLevel + step + 4) % 4));
+            rows.Add(new Row(() => $"Weather: {weatherProvider.Status}", _ =>
+            {
+                if (weatherProvider.IsManual) weatherProvider.UseLiveWeather();
+                else weatherProvider.SetManualWeather(Weather);
+            }));
             rows.Add(new Row(() => $"Wind: {Weather.windSpeedKnots:0} kn", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                 {
@@ -63,7 +68,8 @@ namespace SailSim.UI
                     w.gustSpeedKnots = Mathf.Max(w.gustSpeedKnots, w.windSpeedKnots);
                 })));
             rows.Add(new Row(() => $"Wind from: {Weather.windDirectionDeg:000}°", step => ChangeWeather(
-                (ref MarineWeatherSnapshot w) => w.windDirectionDeg = Mathf.Repeat(w.windDirectionDeg + step * 15f, 360f))));
+                (ref MarineWeatherSnapshot w) =>
+                    w.waveDirectionDeg = w.windDirectionDeg = Mathf.Repeat(w.windDirectionDeg + step * 15f, 360f))));
             rows.Add(new Row(() => $"Waves: {Weather.waveHeightMeters:0.0} m", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) => w.waveHeightMeters = Mathf.Clamp(w.waveHeightMeters + step * 0.2f, 0f, 8f))));
         }
