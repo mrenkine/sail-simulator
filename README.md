@@ -16,6 +16,8 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 - **Weather:**
   - **Live Mode:** Real-time marine weather via the Open-Meteo Marine API (wind, gusts, wave height/period, cloud cover, local time) with local caching for offline use.
   - **Manual Override:** Freely configure wind, waves, weather, and time of day to test storms and specific conditions.
+  - **Gusts and shifts:** The wind rises to the forecast gust, eases and shifts a few degrees.
+  - **Day and night:** Sun, twilight, moon and stars follow the hour. The boat shows its navigation lights from sunset to sunrise.
 - **Game Mode:** Free sail.
 - **Languages:** English and Spanish, chosen in the port menu. It starts in the console's language.
 

@@ -64,15 +64,26 @@ namespace SailSim.UI
             rows.Add(new Row(() => $"{Localization.Pick("Wind", "Viento")}: {Weather.windSpeedKnots:0} kn", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                 {
+                    // Keep the gusts as far above the wind as they were.
+                    float extra = Mathf.Max(0f, w.gustSpeedKnots - w.windSpeedKnots);
                     w.windSpeedKnots = Mathf.Clamp(Mathf.Round(w.windSpeedKnots) + step * 2f, 0f, 60f);
-                    w.gustSpeedKnots = Mathf.Max(w.gustSpeedKnots, w.windSpeedKnots);
+                    w.gustSpeedKnots = w.windSpeedKnots + extra;
                 })));
+            rows.Add(new Row(() => $"{Localization.Pick("Gusts", "Rachas")}: {Weather.gustSpeedKnots:0} kn", step => ChangeWeather(
+                (ref MarineWeatherSnapshot w) =>
+                    w.gustSpeedKnots = Mathf.Clamp(Mathf.Round(w.gustSpeedKnots) + step * 2f, w.windSpeedKnots, 80f))));
             rows.Add(new Row(() => $"{Localization.Pick("Wind from", "Viento de")}: {Weather.windDirectionDeg:000}°", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                     w.waveDirectionDeg = w.windDirectionDeg = Mathf.Repeat(w.windDirectionDeg + step * 15f, 360f))));
             rows.Add(new Row(() => Localization.Format(
                 $"Waves: {Weather.waveHeightMeters:0.0} m", $"Olas: {Weather.waveHeightMeters:0.0} m"), step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) => w.waveHeightMeters = Mathf.Clamp(w.waveHeightMeters + step * 0.2f, 0f, 8f))));
+            rows.Add(new Row(() => $"{Localization.Pick("Clouds", "Nubes")}: {Mathf.RoundToInt(Weather.cloudCoverNormalized * 100f)} %", step => ChangeWeather(
+                (ref MarineWeatherSnapshot w) =>
+                    w.cloudCoverNormalized = Mathf.Clamp01(Mathf.Round(w.cloudCoverNormalized * 10f) / 10f + step * 0.1f))));
+            rows.Add(new Row(() => $"{Localization.Pick("Time", "Hora")}: {Clock(Weather.localHourOfDay)}", step => ChangeWeather(
+                (ref MarineWeatherSnapshot w) =>
+                    w.localHourOfDay = Mathf.Repeat(Mathf.Round(w.localHourOfDay * 2f) / 2f + step * 0.5f, 24f))));
             // Named in both languages, so that it can be found from the wrong one.
             rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
                 _ => Localization.Current = Localization.Current == Language.English ? Language.Spanish : Language.English));
@@ -147,6 +158,12 @@ namespace SailSim.UI
             WeatherStatus.OfflineUnchanged => Localization.Pick("offline, unchanged", "sin conexión, sin cambios"),
             _ => "manual"
         };
+
+        private static string Clock(float hour)
+        {
+            int minutes = Mathf.RoundToInt(hour * 60f) % 1440;
+            return $"{minutes / 60:00}:{minutes % 60:00}";
+        }
 
         private string SavedAt() => DateTime.TryParse(
             weatherProvider.SavedAtUtc, System.Globalization.CultureInfo.InvariantCulture,
