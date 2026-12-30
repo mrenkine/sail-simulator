@@ -103,6 +103,23 @@ jobs:
           buildName: SailSim
           versioning: None
 
+      # The exported project links to libraries in Unity's install folder, which only
+      # exists inside the image, so copy them to the same path on the runner.
+      - name: Copy Unity's UWP libraries from the image
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $image = docker images --format '{{.Repository}}:{{.Tag}}' | Where-Object { $_ -like 'unityci/editor:*universal-windows-platform*' } | Select-Object -First 1
+          if (-not $image) { throw 'The Unity image is not on this runner.' }
+          $version = (Get-Content "$env:PROJECT_PATH/ProjectSettings/ProjectVersion.txt" | Select-String '^m_EditorVersion: (.+)$').Matches[0].Groups[1].Value
+          $players = "C:\UnityEditor\$version\Editor\Data\PlaybackEngines\MetroSupport\Players"
+          New-Item -ItemType Directory -Force $players | Out-Null
+          $container = docker create $image
+          docker cp "${container}:$players\UAP" $players
+          docker rm $container | Out-Null
+          if (-not (Test-Path "$players\UAP\il2cpp\x64\Master\baselib.dll.lib")) { throw "baselib.dll.lib was not copied to $players" }
+
       - uses: microsoft/setup-msbuild@v2
 
       # Signed with a throwaway certificate, which is only suitable for Dev Mode.
