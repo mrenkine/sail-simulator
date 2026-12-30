@@ -188,6 +188,31 @@ namespace SailSim.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator Menu_SwitchesLanguageWithTheController()
+        {
+            Language before = Localization.Current;
+            try
+            {
+                Localization.Current = Language.English;
+                var overlay = boat.GetComponent<TelemetryOverlay>();
+                StringAssert.Contains("Cast off", menu.BuildMenuText());
+                StringAssert.Contains("Heel", overlay.BuildText());
+
+                // The language is the last row, one step up from the first.
+                yield return Press(GamepadButton.DpadUp);
+                yield return Press(GamepadButton.South);
+                Assert.AreEqual(Language.Spanish, Localization.Current);
+                StringAssert.Contains("Soltar amarras", menu.BuildMenuText());
+                StringAssert.Contains("cazar / lascar", HarborMenu.BuildControlsText());
+                StringAssert.Contains("Escora", overlay.BuildText());
+            }
+            finally
+            {
+                Localization.Current = before;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator RealBathymetry_MatchesTheHarbour()
         {
             var depth = Object.FindAnyObjectByType<BathymetryLoader>();

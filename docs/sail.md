@@ -40,6 +40,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
 * **Modos de Juego (Confirmado):**  
   * **Modo principal:** Navegación libre.  
   * **Pruebas de condiciones:** Aprovechar el modo manual/forzado de meteorología para probar libremente escenarios específicos como tormentas, rachas fuertes o distintas condiciones de mar sin necesidad de modos de regata o misiones rígidas.  
+* **Idiomas (Confirmado):** Español e inglés, seleccionables en el menú de puerto, con terminología náutica propia en cada idioma (cazar/lascar, tomar/largar rizos, fondear/garrear, abatimiento).  
 * **Arquitectura Técnica (Confirmado):**  
   * **Motor gráfico:** Unity (C\#), plan gratuito Unity Personal, con compilación a paquete UWP para Xbox (Modo Desarrollador).  
   * **Fuentes de datos meteorológicos (Confirmado):** API marina gratuita Open-Meteo (sin registro) para viento, rachas, altura/periodo de ola, nubosidad y hora, con caché local para uso offline o congelar una meteo real concreta; arquitectura abstracta preparada para integrar Copernicus o NOAA en el futuro.  

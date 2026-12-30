@@ -32,6 +32,17 @@ namespace SailSim.Environment
         [JsonProperty("current")] public MarineWeatherSnapshot current;
     }
 
+    /// <summary>Where the current weather came from.</summary>
+    public enum WeatherStatus
+    {
+        Manual,
+        Downloading,
+        Live,
+        OfflineSaved,
+        OfflineSample,
+        OfflineUnchanged
+    }
+
     public sealed class WeatherProvider : MonoBehaviour
     {
         [SerializeField] private bool useManualOverride;
@@ -46,8 +57,9 @@ namespace SailSim.Environment
 
         public MarineWeatherSnapshot ActiveSnapshot => activeSnapshot;
         public bool IsManual => useManualOverride;
-        /// <summary>Where the current weather came from, to show to the player.</summary>
-        public string Status { get; private set; } = "manual";
+        public WeatherStatus Status { get; private set; } = WeatherStatus.Manual;
+        /// <summary>When the weather was downloaded, if Status is OfflineSaved.</summary>
+        public string SavedAtUtc { get; private set; }
 
         private static string CachePath => Path.Combine(Application.persistentDataPath, "weather_cache.json");
         private static string SamplePath =>
@@ -59,7 +71,7 @@ namespace SailSim.Environment
         public void UseLiveWeather()
         {
             useManualOverride = false;
-            Status = "downloading";
+            Status = WeatherStatus.Downloading;
             StopAllCoroutines();
             StartCoroutine(source.Fetch(latitude, longitude, OnFetched, OnFetchFailed));
         }
@@ -67,7 +79,7 @@ namespace SailSim.Environment
         private void OnFetched(MarineWeatherCache weather)
         {
             activeSnapshot = weather.current;
-            Status = "live";
+            Status = WeatherStatus.Live;
             try
             {
                 File.WriteAllText(CachePath, JsonConvert.SerializeObject(weather));
@@ -85,14 +97,13 @@ namespace SailSim.Environment
             string path = hasCache ? CachePath : SamplePath;
             if (!File.Exists(path))
             {
-                Status = "offline, unchanged";
+                Status = WeatherStatus.OfflineUnchanged;
                 return;
             }
             string json = File.ReadAllText(path);
             LoadFromCacheJson(json);
-            Status = hasCache
-                ? $"offline, saved {JsonConvert.DeserializeObject<MarineWeatherCache>(json)?.fetchedAtUtc}"
-                : "offline, sample";
+            SavedAtUtc = hasCache ? JsonConvert.DeserializeObject<MarineWeatherCache>(json)?.fetchedAtUtc : null;
+            Status = hasCache ? WeatherStatus.OfflineSaved : WeatherStatus.OfflineSample;
         }
 
         public void SetManualOverride(bool enabled)
@@ -119,7 +130,7 @@ namespace SailSim.Environment
             if (useManualOverride)
             {
                 StopAllCoroutines();
-                Status = "manual";
+                Status = WeatherStatus.Manual;
                 activeSnapshot = manualSnapshot;
                 activeSnapshot.isManualOverride = true;
             }
