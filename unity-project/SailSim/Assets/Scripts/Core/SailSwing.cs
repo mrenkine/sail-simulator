@@ -24,10 +24,11 @@ namespace SailSim.Core
         /// <summary>
         /// Moves the sail for one step and returns how it stands now. It draws only once it has crossed over.
         /// </summary>
+        /// <param name="held">Made fast, so that the wind can't move it.</param>
         /// <param name="slamDegPerSecond">How fast the sail was swinging when the sheet stopped it, or 0.</param>
         public SailTrimState Step(
             float deltaTime, SailTrimState trim, float sheetLimitDeg, float windKnots, float windAngleDeg, int leewardSide,
-            out float slamDegPerSecond)
+            bool held, out float slamDegPerSecond)
         {
             slamDegPerSecond = 0f;
             if (!started)
@@ -35,10 +36,11 @@ namespace SailSim.Core
                 started = true;
                 AngleDeg = trim.AngleDeg;
             }
-            if (trim.Backed)
+            if (trim.Backed || held)
             {
                 speed = 0f;
-                AngleDeg = Mathf.MoveTowards(AngleDeg, trim.AngleDeg, HandDegPerSecond * deltaTime);
+                float target = trim.Backed ? trim.AngleDeg : sheetLimitDeg * leewardSide;
+                AngleDeg = Mathf.MoveTowards(AngleDeg, target, HandDegPerSecond * deltaTime);
                 return trim.At(AngleDeg, 1f);
             }
 

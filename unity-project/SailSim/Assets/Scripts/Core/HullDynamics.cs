@@ -26,6 +26,16 @@ namespace SailSim.Core
         private const float KeelLiftSlope = 2f;
         private const float CrossflowDrag = 1.2f;
         private const float RudderMomentPerSpeedSquared = 1870f;
+        private const float RudderDragPerSpeedSquared = 90f;
+        // Turning sweeps the ends of the hull sideways through the water. The first part grows with speed, just as
+        // the rudder's grip does, so the turning circle stays about 35 m wide at any speed. The second part is all
+        // that slows a turn when the boat has stopped, which is why she keeps swinging for a while.
+        private const float YawDampingPerSpeed = 22000f;
+        private const float YawDampingPerRate = 187000f;
+        /// <summary>Aft of the point the boat turns about.</summary>
+        public const float RudderLeverMeters = 4.2f;
+        // Share of the thrust that a hard-over rudder turns sideways.
+        private const float PropWashDeflection = 0.35f;
 
         private readonly float keelLateralAreaM2;
         private readonly float rightingMomentPerDegNm;
@@ -75,5 +85,20 @@ namespace SailSim.Core
         /// <summary>Positive rudder turns to starboard when moving ahead, and to port when moving astern.</summary>
         public static float RudderMoment(float rudder, float forwardSpeed) =>
             Mathf.Clamp(rudder, -1f, 1f) * RudderMomentPerSpeedSquared * forwardSpeed * Mathf.Abs(forwardSpeed);
+
+        /// <summary>
+        /// The propeller blows water over the rudder, so the boat answers the helm before she moves. Going astern
+        /// it blows the other way and doesn't help.
+        /// </summary>
+        public static float PropWashMoment(float rudder, float thrustNewtons) =>
+            Mathf.Clamp(rudder, -1f, 1f) * Mathf.Max(0f, thrustNewtons) * PropWashDeflection * RudderLeverMeters;
+
+        /// <summary>Resistance of the hull to turning. The rate is in radians per second.</summary>
+        public static float YawDamping(float yawRate, float forwardSpeed) =>
+            -yawRate * (YawDampingPerSpeed * Mathf.Abs(forwardSpeed) + YawDampingPerRate * Mathf.Abs(yawRate));
+
+        /// <summary>A rudder that is hard over brakes the boat.</summary>
+        public static float RudderDrag(float rudder, float forwardSpeed) =>
+            -rudder * rudder * RudderDragPerSpeedSquared * forwardSpeed * Mathf.Abs(forwardSpeed);
     }
 }

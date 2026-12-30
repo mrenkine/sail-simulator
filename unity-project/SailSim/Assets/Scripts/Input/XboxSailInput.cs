@@ -29,6 +29,8 @@ namespace SailSim.Input
         public bool AnchorPressed { get; private set; }
         public bool ViewPressed { get; private set; }
         public bool MenuPressed { get; private set; }
+        /// <summary>The View button makes the active sail fast, or lets it go.</summary>
+        public bool SecurePressed { get; private set; }
 
         private void Update()
         {
@@ -55,6 +57,7 @@ namespace SailSim.Input
             AnchorPressed = pad.buttonEast.wasPressedThisFrame;
             ViewPressed = pad.buttonWest.wasPressedThisFrame;
             MenuPressed = pad.buttonNorth.wasPressedThisFrame;
+            SecurePressed = pad.selectButton.wasPressedThisFrame;
         }
 
         /// <summary>Ignores small inputs and rescales the rest so that output still starts at zero.</summary>
@@ -73,7 +76,7 @@ namespace SailSim.Input
             RudderInput = SheetTrimDelta = HalyardDelta = 0f;
             CameraOrbitDelta = Vector2.zero;
             HalyardStep = ReefStep = SheetCycleStep = 0;
-            EnginePressed = AnchorPressed = ViewPressed = MenuPressed = false;
+            EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = false;
         }
     }
 }

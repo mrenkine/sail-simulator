@@ -14,7 +14,7 @@ namespace SailSim.Tests.EditMode
             float hardest = 0f;
             for (float t = 0f; t < seconds; t += Step)
             {
-                sail.Step(Step, SailTrim.Evaluate(trim, false, wind, side), SailTrim.SheetLimitDeg(trim), knots, wind, side, out float slam);
+                sail.Step(Step, SailTrim.Evaluate(trim, false, wind, side), SailTrim.SheetLimitDeg(trim), knots, wind, side, false, out float slam);
                 hardest = Mathf.Max(hardest, slam);
             }
             return hardest;
@@ -53,12 +53,21 @@ namespace SailSim.Tests.EditMode
         }
 
         [Test]
+        public void MadeFast_StaysPutWhenTheWindEasesIt()
+        {
+            var sail = new SailSwing();
+            for (int i = 0; i < 200; i++)
+                sail.Step(Step, SailTrim.Evaluate(1f, false, 20f, 1), SailTrim.SheetLimitDeg(1f), 15f, 20f, 1, true, out _);
+            Assert.AreEqual(80f, sail.AngleDeg, 0.1f);
+        }
+
+        [Test]
         public void Sail_DoesNotDrawUntilItHasCrossed()
         {
             var sail = new SailSwing();
             Run(sail, 1f, 0.5f, 15f, 90f, 1);
             SailTrimState crossing = sail.Step(
-                Step, SailTrim.Evaluate(0.5f, false, -90f, -1), SailTrim.SheetLimitDeg(0.5f), 15f, -90f, -1, out _);
+                Step, SailTrim.Evaluate(0.5f, false, -90f, -1), SailTrim.SheetLimitDeg(0.5f), 15f, -90f, -1, false, out _);
             Assert.AreEqual(0f, crossing.Drive);
         }
     }

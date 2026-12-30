@@ -28,6 +28,7 @@ namespace SailSim.Boat
             if (sailInput.ReefStep != 0) rigging.SetReefLevel(rigging.ReefLevel + sailInput.ReefStep);
             if (sailInput.EnginePressed) rigging.ToggleEngine();
             if (sailInput.AnchorPressed) rigging.ToggleAnchor();
+            if (sailInput.SecurePressed) rigging.ToggleSecured();
             AdjustWithTriggers(sailInput.SheetTrimDelta);
             rigging.AdjustHalyard(sailInput.HalyardDelta * halyardSpeedPerSecond * Time.deltaTime);
 

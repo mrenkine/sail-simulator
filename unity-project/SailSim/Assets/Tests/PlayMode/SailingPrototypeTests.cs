@@ -121,6 +121,45 @@ namespace SailSim.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ViewButton_KeepsTheBoomToWindwardUntilPressedAgain()
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            rigging.AdjustActiveSheet(-0.45f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(2.5f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f }.WithButton(GamepadButton.Select));
+            yield return new WaitForSeconds(0.1f);
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(3f);
+            Assert.IsTrue(rigging.MainsailSecured);
+            Assert.Less(boat.Mainsail.AngleDeg, -20f, "Should stay against the wind.");
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.Select));
+            yield return new WaitForSeconds(3f);
+            Assert.Greater(boat.Mainsail.AngleDeg, 20f, "The wind should take it back.");
+        }
+
+        [UnityTest]
+        public IEnumerator Turning_CarriesOnWhenTheBoatIsSlowAndTheHelmIsReleased()
+        {
+            StartSailing();
+            LowerSails();
+            Time.timeScale = 5f;
+            var body = boat.GetComponent<Rigidbody>();
+            body.linearVelocity = boat.transform.forward * 1f;
+            float before = boat.HeadingDeg;
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            yield return new WaitForSeconds(6f);
+            float turned = Mathf.DeltaAngle(before, boat.HeadingDeg);
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(4f);
+            float after = Mathf.DeltaAngle(before, boat.HeadingDeg);
+            Report($"slow turn {turned:0.0}, then {after:0.0}");
+            Assert.Greater(turned, 6f);
+            Assert.Greater(after, turned + 1.5f, "Should keep swinging for a while.");
+        }
+
+        [UnityTest]
         public IEnumerator WingOnWing_StaysWithoutHolding()
         {
             StartSailing();

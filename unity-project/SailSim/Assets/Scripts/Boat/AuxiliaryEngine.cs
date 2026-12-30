@@ -12,6 +12,7 @@ namespace SailSim.Boat
         private Rigidbody body;
         public bool EngineRunning => engineRunning;
         public float Throttle => throttle;
+        public float ThrustNewtons => engineRunning ? throttle * maxThrustNewtons : 0f;
 
         private void Awake() => body = GetComponent<Rigidbody>();
         public void SetEngineRunning(bool running) => engineRunning = running;
@@ -20,7 +21,7 @@ namespace SailSim.Boat
         private void FixedUpdate()
         {
             if (engineRunning)
-                body.AddForce(Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized * (throttle * maxThrustNewtons));
+                body.AddForce(Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized * ThrustNewtons);
         }
     }
 }
