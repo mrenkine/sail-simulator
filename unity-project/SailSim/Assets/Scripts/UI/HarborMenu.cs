@@ -142,11 +142,18 @@ namespace SailSim.UI
         {
             WeatherStatus.Downloading => Localization.Pick("downloading", "descargando"),
             WeatherStatus.Live => Localization.Pick("live", "en directo"),
-            WeatherStatus.OfflineSaved => Localization.Pick("offline, saved ", "sin conexión, guardada ") + weatherProvider.SavedAtUtc,
+            WeatherStatus.OfflineSaved => Localization.Pick("offline, saved ", "sin conexión, guardada ") + SavedAt(),
             WeatherStatus.OfflineSample => Localization.Pick("offline, sample", "sin conexión, de ejemplo"),
             WeatherStatus.OfflineUnchanged => Localization.Pick("offline, unchanged", "sin conexión, sin cambios"),
             _ => "manual"
         };
+
+        private string SavedAt() => DateTime.TryParse(
+            weatherProvider.SavedAtUtc, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+            out DateTime saved)
+            ? saved.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : "?";
 
         private void OnGUI()
         {
@@ -176,8 +183,8 @@ namespace SailSim.UI
                 "\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
             if (HasSailed) text.Append(Localization.Pick("\nY: back to sailing", "\nY: seguir navegando"));
             text.Append(Localization.Pick(
-                "\n\nDepths: ICGC (CC BY 4.0)\nWeather: Open-Meteo (CC BY 4.0)\nNot for navigation.\nVersion ",
-                "\n\nProfundidades: ICGC (CC BY 4.0)\nMeteo: Open-Meteo (CC BY 4.0)\nNo apto para la navegación real.\nVersión "));
+                "\n\nDepths: ICGC (CC BY 4.0)\nLights: © OpenStreetMap contributors (ODbL)\nWeather: Open-Meteo (CC BY 4.0)\nNot for navigation.\nVersion ",
+                "\n\nProfundidades: ICGC (CC BY 4.0)\nLuces: © colaboradores de OpenStreetMap (ODbL)\nMeteo: Open-Meteo (CC BY 4.0)\nNo apto para la navegación real.\nVersión "));
             return text.Append(Application.version).ToString();
         }
 

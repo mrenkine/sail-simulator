@@ -15,6 +15,7 @@ namespace SailSim.Boat
         private Rigidbody body;
 
         public float DepthMeters { get; private set; }
+        public float DraftMeters => draftMeters;
         public bool IsAground => DepthMeters < draftMeters;
 
         private void Awake()

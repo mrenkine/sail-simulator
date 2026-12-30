@@ -12,18 +12,21 @@ namespace SailSim.World
         [Tooltip("Seabed deeper than this is hidden by the water, so it isn't drawn.")]
         [SerializeField] private float maxDepthMeters = 3f;
 
+        [Tooltip("The survey includes the lighthouse, which Seamarks draws, so cut off anything taller than the cliffs.")]
+        [SerializeField] private float maxHeightMeters = 28f;
+
         private Mesh mesh;
 
         private void Start()
         {
             if (bathymetry.Dataset?.grid?.depthsMeters == null) return;
-            mesh = Build(bathymetry.Dataset.grid, maxDepthMeters);
+            mesh = Build(bathymetry.Dataset.grid, maxDepthMeters, maxHeightMeters);
             GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
         private void OnDestroy() => Destroy(mesh);
 
-        public static Mesh Build(BathymetryGridData grid, float maxDepth)
+        public static Mesh Build(BathymetryGridData grid, float maxDepth, float maxHeight)
         {
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
@@ -37,7 +40,7 @@ namespace SailSim.World
                 index = vertices.Count;
                 indexOf[key] = index;
                 vertices.Add(new Vector3(
-                    grid.originXZ[0] + column * grid.cellSizeMeters, -depth[row][column],
+                    grid.originXZ[0] + column * grid.cellSizeMeters, Mathf.Min(-depth[row][column], maxHeight),
                     grid.originXZ[1] + row * grid.cellSizeMeters));
                 return index;
             }

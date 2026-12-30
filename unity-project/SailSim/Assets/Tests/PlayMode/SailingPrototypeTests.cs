@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Linq;
 using NUnit.Framework;
 using SailSim.Boat;
 using SailSim.Core;
@@ -9,6 +10,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UIElements;
 
 namespace SailSim.Tests.PlayMode
 {
@@ -194,9 +196,9 @@ namespace SailSim.Tests.PlayMode
             try
             {
                 Localization.Current = Language.English;
-                var overlay = boat.GetComponent<TelemetryOverlay>();
+                var hud = Object.FindAnyObjectByType<SailingHudController>();
                 StringAssert.Contains("Cast off", menu.BuildMenuText());
-                StringAssert.Contains("Heel", overlay.BuildText());
+                StringAssert.Contains("Heel", hud.ReadText());
 
                 // The language is the last row, one step up from the first.
                 yield return Press(GamepadButton.DpadUp);
@@ -204,12 +206,41 @@ namespace SailSim.Tests.PlayMode
                 Assert.AreEqual(Language.Spanish, Localization.Current);
                 StringAssert.Contains("Soltar amarras", menu.BuildMenuText());
                 StringAssert.Contains("cazar / lascar", HarborMenu.BuildControlsText());
-                StringAssert.Contains("Escora", overlay.BuildText());
+                StringAssert.Contains("Escora", hud.ReadText());
+                StringAssert.Contains("Escota de mayor", hud.ReadText());
             }
             finally
             {
                 Localization.Current = before;
             }
+        }
+
+        [UnityTest]
+        public IEnumerator Hud_ShowsTheInstrumentsOnlyWhileSailing()
+        {
+            var hud = Object.FindAnyObjectByType<SailingHudController>();
+            VisualElement root = hud.GetComponent<UIDocument>().rootVisualElement;
+            yield return null;
+            Assert.AreEqual(DisplayStyle.None, root.style.display.value, "The menu needs the space.");
+            StartSailing();
+            yield return new WaitForSeconds(20f);
+            Assert.AreEqual(DisplayStyle.Flex, root.style.display.value);
+            string speed = Localization.Format(
+                $"{boat.BoatSpeedOverGroundKnots:0.0} kn", $"{boat.BoatSpeedOverGroundKnots:0.0} kn");
+            StringAssert.Contains(speed, hud.ReadText());
+        }
+
+        [UnityTest]
+        public IEnumerator Seamarks_StandOnTheRealHarbour()
+        {
+            var seamarks = Object.FindAnyObjectByType<Seamarks>();
+            var depth = Object.FindAnyObjectByType<BathymetryLoader>();
+            yield return null;
+            Assert.AreEqual(4, seamarks.Marks.Count);
+            SeamarkData lighthouse = seamarks.Marks.Single(m => m.type == "light_major");
+            Assert.Less(depth.SampleDepthMeters(lighthouse.Position), -50f, "The survey shows the tower itself.");
+            SeamarkData entrance = seamarks.Marks.Single(m => m.lightColour == "green");
+            Assert.Less(Vector2.Distance(entrance.Position, new Vector2(217f, 203f)), 100f, "Should be by the entrance.");
         }
 
         [UnityTest]
