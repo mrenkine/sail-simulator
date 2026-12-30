@@ -1,27 +1,107 @@
-name: Build Xbox UWP
+name: Test and Build Xbox UWP
 
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+  checks: write
+
+env:
+  PROJECT_PATH: unity-project/SailSim
 
 jobs:
+  test-editmode:
+    name: EditMode tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-test-${{ hashFiles('unity-project/SailSim/Assets/**', 'unity-project/SailSim/Packages/**', 'unity-project/SailSim/ProjectSettings/**') }}
+          restore-keys: Library-test-
+      - uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          testMode: EditMode
+          artifactsPath: test-artifacts
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: editmode-test-results
+          path: test-artifacts
+
   build-uwp:
+    name: Xbox UWP package
+    needs: test-editmode
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     steps:
-      - name: Setup Unity
+      - uses: actions/checkout@v4
+
+      # Exports a Visual Studio solution, not an installable package.
+      - name: Export UWP solution from Unity
         uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          projectPath: unity-project/SailSim
-          buildTarget: WSAPlayer
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: WSAPlayer
           buildsPath: build
           buildName: SailSim
-      - name: Upload UWP build artifacts
-        uses: actions/upload-artifact@v4
+          versioning: None
+
+      - uses: microsoft/setup-msbuild@v2
+
+      # Signed with a throwaway certificate, which is only suitable for Dev Mode.
+      - name: Compile and sign package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = "$env:GITHUB_WORKSPACE\build\WSAPlayer"
+          $sln = Get-ChildItem $root -Recurse -Filter *.sln | Select-Object -First 1
+          if (-not $sln) { throw "No Visual Studio solution found under $root" }
+          $manifest = Get-ChildItem $sln.DirectoryName -Recurse -Filter Package.appxmanifest | Select-Object -First 1
+          if (-not $manifest) { throw "No Package.appxmanifest found next to $sln" }
+
+          # The certificate subject must match the manifest's Publisher.
+          $publisher = ([xml](Get-Content $manifest.FullName -Raw)).Package.Identity.Publisher
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher `
+            -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+            -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          $password = [guid]::NewGuid().ToString()
+          $pfx = "$env:RUNNER_TEMP\sail.pfx"
+          Export-PfxCertificate -Cert $cert -FilePath $pfx `
+            -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+
+          $out = "$env:GITHUB_WORKSPACE\package\"
+          New-Item -ItemType Directory -Force $out | Out-Null
+          msbuild $sln.FullName -restore -m -p:RestorePackagesConfig=true `
+            -p:Configuration=Master -p:Platform=x64 `
+            -p:AppxBundle=Never -p:UapAppxPackageBuildMode=SideloadOnly `
+            "-p:AppxPackageDir=$out" -p:AppxPackageSigningEnabled=true `
+            "-p:PackageCertificateKeyFile=$pfx" "-p:PackageCertificatePassword=$password" `
+            "-p:PackageCertificateThumbprint=$($cert.Thumbprint)"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $packages = Get-ChildItem $out -Recurse -Include *.msix, *.appx
+          if (-not $packages) { throw 'MSBuild succeeded but produced no .msix/.appx' }
+          $packages.FullName
+
+      - uses: actions/upload-artifact@v4
         with:
-          name: xbox-uwp-build
-          path: build/WSAPlayer/**
+          name: sail-xbox-uwp
+          path: package
+          if-no-files-found: error

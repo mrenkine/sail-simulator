@@ -67,6 +67,6 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "sail-simulator.slnx",
+    "dotnet.defaultSolution": "unity-project/SailSim/SailSim.slnx",
     "dotnet.enableWorkspaceBasedDevelopment": false
 }
