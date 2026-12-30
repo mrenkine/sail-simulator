@@ -49,17 +49,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Docker sometimes fails to start when the runner boots:
-      # https://github.com/actions/runner-images/issues/13729
-      - name: Make sure Docker is running
+      # The Unity image does not fit on C:, so Docker stores it on the NTFS drive with
+      # the most free space (Windows containers do not support ReFS).
+      # Docker also sometimes fails to start when the runner boots, and restarting it
+      # helps: https://github.com/actions/runner-images/issues/13729
+      - name: Prepare Docker
         shell: pwsh
         timeout-minutes: 5
         run: |
           $PSNativeCommandUseErrorActionPreference = $false
+          $volumes = Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' }
+          foreach ($v in $volumes) {
+            Write-Host ("{0}: {1}, {2:N0} GB free of {3:N0} GB" -f $v.DriveLetter, $v.FileSystem, ($v.SizeRemaining / 1GB), ($v.Size / 1GB))
+          }
+
+          $target = $volumes | Where-Object FileSystem -eq 'NTFS' | Sort-Object SizeRemaining -Descending | Select-Object -First 1
+          if ($target -and $target.DriveLetter -ne 'C') {
+            $dataRoot = "$($target.DriveLetter):\docker"
+            $configPath = "$env:ProgramData\docker\config\daemon.json"
+            $config = @{}
+            if (Test-Path $configPath) { $config = Get-Content $configPath -Raw | ConvertFrom-Json -AsHashtable }
+            $config['data-root'] = $dataRoot
+            New-Item -ItemType Directory -Force $dataRoot, (Split-Path $configPath) | Out-Null
+            $config | ConvertTo-Json -Depth 10 | Set-Content $configPath
+            Restart-Service docker -Force -ErrorAction Continue
+          }
+
           foreach ($attempt in 1..10) {
             docker version *> $null
             if ($LASTEXITCODE -eq 0) {
-              Write-Host "Docker is ready (attempt $attempt)."
+              Write-Host "Docker is ready, storing images in $(docker info --format '{{.DockerRootDir}}')."
               exit 0
             }
             Write-Host "Docker is not ready, restarting it (attempt $attempt)."
