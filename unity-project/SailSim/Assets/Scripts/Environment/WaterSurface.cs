@@ -7,6 +7,7 @@ namespace SailSim.Environment
         [SerializeField] private WeatherProvider weatherProvider;
         [SerializeField] private float defaultWaveHeightMeters = 0.8f;
         [SerializeField] private float defaultWavePeriodSeconds = 5.5f;
+        [Tooltip("Compass bearing the waves come FROM, like wind direction.")]
         [SerializeField] private float waveDirectionDeg = 45f;
         [SerializeField] private float baseWaterLevelY = 0f;
         private const float Gravity = 9.81f;
@@ -39,8 +40,14 @@ namespace SailSim.Environment
             amplitude = height * 0.5f;
             angularFreq = (2f * Mathf.PI) / Mathf.Max(1.0f, period);
             waveNumber = (angularFreq * angularFreq) / Gravity;
-            float rad = waveDirectionDeg * Mathf.Deg2Rad;
-            dir = new Vector2(Mathf.Sin(rad), Mathf.Cos(rad)).normalized;
+            dir = TravelDirection(waveDirectionDeg);
+        }
+
+        /// <summary>Unit vector (x = east, y = north) in which waves coming from the given bearing travel.</summary>
+        public static Vector2 TravelDirection(float fromDeg)
+        {
+            float rad = fromDeg * Mathf.Deg2Rad;
+            return new Vector2(-Mathf.Sin(rad), -Mathf.Cos(rad));
         }
     }
 }

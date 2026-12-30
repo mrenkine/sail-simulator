@@ -6,8 +6,6 @@ namespace SailSim.Core
 {
     public sealed class PhysicsEngine : MonoBehaviour
     {
-        private const float KnotsToMetersPerSecond = 0.514444f;
-
         [Header("Dependencies")]
         [SerializeField] private WeatherProvider weatherProvider;
         [SerializeField] private RiggingController riggingController;
@@ -56,18 +54,9 @@ namespace SailSim.Core
         {
             if (weatherProvider == null) return;
             var weather = weatherProvider.ActiveSnapshot;
-            float trueWindMs = weather.windSpeedKnots * KnotsToMetersPerSecond;
-            float windRad = weather.windDirectionDeg * Mathf.Deg2Rad;
-            Vector2 trueWindVec = new Vector2(Mathf.Sin(windRad), Mathf.Cos(windRad)) * trueWindMs;
-
-            float headingRad = transform.eulerAngles.y * Mathf.Deg2Rad;
-            Vector2 boatForward = new Vector2(Mathf.Sin(headingRad), Mathf.Cos(headingRad));
-            Vector2 boatVelVec = boatForward * (boatSpeedOverGroundKnots * KnotsToMetersPerSecond);
-
-            Vector2 apparentWindVec = trueWindVec - boatVelVec;
-            apparentWindSpeedKnots = apparentWindVec.magnitude / KnotsToMetersPerSecond;
-            float awHeadingDeg = Mathf.Atan2(apparentWindVec.x, apparentWindVec.y) * Mathf.Rad2Deg;
-            apparentWindAngleDeg = Mathf.DeltaAngle(transform.eulerAngles.y, awHeadingDeg);
+            ApparentWind.Compute(
+                weather.windSpeedKnots, weather.windDirectionDeg, transform.eulerAngles.y, boatSpeedOverGroundKnots,
+                out apparentWindSpeedKnots, out apparentWindAngleDeg);
         }
 
         private void EvaluatePolarPerformance()
