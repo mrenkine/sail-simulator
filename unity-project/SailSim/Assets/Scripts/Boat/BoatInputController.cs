@@ -13,7 +13,7 @@ namespace SailSim.Boat
         [SerializeField] private float halyardSpeedPerSecond = 0.25f;
         [SerializeField] private float throttleSpeedPerSecond = 0.5f;
 
-        private bool heldInNeutral;
+        private bool heldAtCentre;
 
         private void Update()
         {
@@ -23,8 +23,7 @@ namespace SailSim.Boat
             if (sailInput.ReefStep != 0) rigging.SetReefLevel(rigging.ReefLevel + sailInput.ReefStep);
             if (sailInput.EnginePressed) rigging.ToggleEngine();
             if (sailInput.AnchorPressed) rigging.ToggleAnchor();
-            if (rigging.ThrottleSelected) AdjustThrottle(sailInput.SheetTrimDelta);
-            else rigging.AdjustActiveSheet(sailInput.SheetTrimDelta * sheetSpeedPerSecond * Time.deltaTime);
+            AdjustWithTriggers(sailInput.SheetTrimDelta);
             rigging.AdjustHalyard(sailInput.HalyardDelta * halyardSpeedPerSecond * Time.deltaTime);
 
             if (engine == null) return;
@@ -32,19 +31,26 @@ namespace SailSim.Boat
             engine.SetThrottle(rigging.EngineThrottle);
         }
 
-        /// <summary>RT adds throttle and LT takes it off. It stops at neutral until the trigger is released.</summary>
-        private void AdjustThrottle(float trigger)
+        /// <summary>
+        /// The triggers move the throttle or the active sheet. Both stop in the middle, at neutral or with the
+        /// sail amidships, until the trigger is released. Pressing again goes astern or holds the sail to windward.
+        /// </summary>
+        private void AdjustWithTriggers(float trigger)
         {
-            if (Mathf.Approximately(trigger, 0f)) heldInNeutral = false;
-            if (heldInNeutral) return;
+            if (Mathf.Approximately(trigger, 0f)) heldAtCentre = false;
+            if (heldAtCentre) return;
 
-            float before = rigging.EngineThrottle;
-            rigging.AdjustThrottle(trigger * throttleSpeedPerSecond * Time.deltaTime);
-            if (before * rigging.EngineThrottle < 0f)
+            bool throttle = rigging.ThrottleSelected;
+            float speed = throttle ? throttleSpeedPerSecond : sheetSpeedPerSecond;
+            float before = throttle ? rigging.EngineThrottle : rigging.ActiveSheetPosition;
+            float after = before + trigger * speed * Time.deltaTime;
+            if (before * after < 0f)
             {
-                rigging.AdjustThrottle(-rigging.EngineThrottle);
-                heldInNeutral = true;
+                after = 0f;
+                heldAtCentre = true;
             }
+            if (throttle) rigging.AdjustThrottle(after - before);
+            else rigging.AdjustActiveSheet(after - before);
         }
     }
 }

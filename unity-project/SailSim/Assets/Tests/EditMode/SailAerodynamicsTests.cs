@@ -11,7 +11,7 @@ namespace SailSim.Tests.EditMode
             return new SailAerodynamics().Evaluate(
                 trueWindSpeedKnots: 12f, trueWindAngleDeg: apparentWindAngleDeg, polarTargetSpeedKnots: 0f,
                 apparentWindSpeedKnots: 12f, apparentWindAngleDeg: apparentWindAngleDeg,
-                mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 0.1f, reefLevel: 0).driveForceNewtons;
+                mainsailHoist: 1f, headsailHoist: 1f, trimEfficiency: SailAerodynamics.ComputeTrimEfficiency(apparentWindAngleDeg, 0.1f), reefLevel: 0).driveForceNewtons;
         }
 
         [Test]
@@ -31,7 +31,7 @@ namespace SailSim.Tests.EditMode
             var state = new SailAerodynamics().Evaluate(
                 trueWindSpeedKnots: 14f, trueWindAngleDeg: 165f, polarTargetSpeedKnots: 6f,
                 apparentWindSpeedKnots: 9f, apparentWindAngleDeg: 160f,
-                mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 1f, reefLevel: 0);
+                mainsailHoist: 1f, headsailHoist: 1f, trimEfficiency: 1f, reefLevel: 0);
             Assert.AreEqual(6f, state.estimatedSpeedKnots, 0.01f);
         }
 
@@ -46,7 +46,7 @@ namespace SailSim.Tests.EditMode
         private static float CloseHauledHeel(int reefs) => new SailAerodynamics().Evaluate(
             trueWindSpeedKnots: 14.5f, trueWindAngleDeg: 45f, polarTargetSpeedKnots: 6f,
             apparentWindSpeedKnots: 19f, apparentWindAngleDeg: 32f,
-            mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 0.05f, reefLevel: reefs).estimatedHeelDeg;
+            mainsailHoist: 1f, headsailHoist: 1f, trimEfficiency: 1f, reefLevel: reefs).estimatedHeelDeg;
 
         [Test]
         public void Gennaker_WorksDownwindButNotUpwind()

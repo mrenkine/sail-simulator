@@ -287,6 +287,7 @@ namespace SailSim.UI
         private readonly Label value;
         private float amount;
         private bool active;
+        private bool centred;
 
         public BarRow() : base(330f, 34f)
         {
@@ -307,15 +308,80 @@ namespace SailSim.UI
             title.style.color = isActive ? Orange : Muted;
             amount = newAmount;
             active = isActive;
+            centred = false;
             MarkDirtyRepaint();
+        }
+
+        /// <summary>A sheet: the bar starts in the middle and grows to the side the sail is on.</summary>
+        public void SetSheet(string name, float trim, bool toPort, string text, bool isActive)
+        {
+            Set(name, toPort ? -trim : trim, text, isActive);
+            centred = true;
         }
 
         protected override void Draw(Painter2D p)
         {
             Line(p, new Vector2(125f, 15f), new Vector2(255f, 15f), new Color(Muted.r, Muted.g, Muted.b, 0.3f), 8f);
+            if (centred)
+            {
+                Line(p, new Vector2(190f, 15f), new Vector2(190f + 65f * amount, 15f), active ? Orange : Blue, 8f);
+                Line(p, new Vector2(190f, 7f), new Vector2(190f, 23f), Text, 2f);
+                return;
+            }
             if (Mathf.Abs(amount) < 0.005f) return;
             Line(p, new Vector2(125f, 15f), new Vector2(125f + 130f * Mathf.Abs(amount), 15f),
                 amount < 0f ? Red : active ? Orange : Blue, 8f);
+        }
+    }
+
+    /// <summary>The two telltales of a sail, and what to do with the sheet to make both stream aft.</summary>
+    public sealed class TelltaleRow : Gauge
+    {
+        private static readonly Color Green = new(0.3f, 0.9f, 0.45f);
+        private readonly Label title;
+        private readonly Label advice;
+        private float port, starboard;
+
+        public TelltaleRow() : base(330f, 34f)
+        {
+            style.position = Position.Relative;
+            title = AddLabel(19f, Muted, 120f);
+            title.style.unityTextAlign = TextAnchor.MiddleLeft;
+            title.style.left = 0f;
+            advice = AddLabel(19f, Text, 80f);
+            advice.style.unityTextAlign = TextAnchor.MiddleRight;
+            advice.style.left = 250f;
+        }
+
+        /// <summary>Flutter goes from 0, streaming aft, to 1.</summary>
+        public void Set(string name, float portFlutter, float starboardFlutter, string text)
+        {
+            title.text = name;
+            advice.text = text;
+            port = portFlutter;
+            starboard = starboardFlutter;
+            MarkDirtyRepaint();
+        }
+
+        protected override void Draw(Painter2D p)
+        {
+            Ribbon(p, 9f, port, Red);
+            Ribbon(p, 22f, starboard, Green);
+        }
+
+        private static void Ribbon(Painter2D p, float y, float flutter, Color color)
+        {
+            p.strokeColor = color;
+            p.lineWidth = 3f;
+            p.BeginPath();
+            p.MoveTo(new Vector2(130f, y));
+            for (int i = 1; i <= 16; i++)
+            {
+                float along = i / 16f;
+                float wave = Mathf.Sin(along * 11f - Time.time * 13f + y) * 6f * along * flutter;
+                p.LineTo(new Vector2(130f + along * Mathf.Lerp(105f, 75f, flutter), y + wave));
+            }
+            p.Stroke();
         }
     }
 

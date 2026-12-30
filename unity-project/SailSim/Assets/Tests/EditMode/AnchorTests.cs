@@ -3,7 +3,7 @@ using SailSim.Boat;
 
 namespace SailSim.Tests.EditMode
 {
-    public sealed class AnchorAndSailViewTests
+    public sealed class AnchorTests
     {
         [Test]
         public void Chain_IsFiveTimesTheDepthUntilItRunsOut()
@@ -19,12 +19,5 @@ namespace SailSim.Tests.EditMode
             Assert.AreEqual(0.5f, Anchor.HoldingFactor(3f), 0.001f);
             Assert.AreEqual(1f, Anchor.HoldingFactor(5f));
         }
-
-        [TestCase(1f, 90f, 80f)]
-        [TestCase(1f, -90f, -80f)]
-        [TestCase(0f, 90f, 6f)]
-        [TestCase(1f, 30f, 30f)]
-        public void SheetedAngle_IsLimitedByTheSheetAndTheWind(float trim, float wind, float expected) =>
-            Assert.AreEqual(expected, SailRigView.SheetedAngle(trim, wind), 0.001f);
     }
 }

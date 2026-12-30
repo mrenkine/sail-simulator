@@ -35,6 +35,8 @@ namespace SailSim.UI
         private Label apparentWind, trueWind, depthTitle, depth, speedTitle, speed, warnings;
         private Label mainsail, headsail, engine, triggers;
         private BarRow mainHoist, mainSheet, headHoist, headSheet, throttle;
+        private TelltaleRow mainTelltales, headTelltales;
+        private Label windTitle;
 
         private void Start()
         {
@@ -46,6 +48,7 @@ namespace SailSim.UI
             Place(windDial = new WindDial(), left: MarginX, top: MarginY);
             VisualElement winds = Box(300f);
             Place(winds, left: MarginX, top: MarginY + 262f);
+            winds.Add(windTitle = Gauge.CreateLabel(17f, Gauge.Muted));
             winds.Add(apparentWind = Gauge.CreateLabel(21f, Gauge.Orange));
             winds.Add(trueWind = Gauge.CreateLabel(21f, Gauge.Blue));
 
@@ -92,6 +95,7 @@ namespace SailSim.UI
             float trueAngle = Mathf.DeltaAngle(heading, weather.windDirectionDeg);
 
             windDial.Set(heading, physicsEngine.ApparentWindAngleDeg, trueAngle);
+            windTitle.text = Localization.Pick("WIND VANE AND ANEMOMETER", "VELETA Y ANEMÓMETRO");
             apparentWind.text = Localization.Pick("Apparent", "Aparente") +
                 Wind(physicsEngine.ApparentWindSpeedKnots, physicsEngine.ApparentWindAngleDeg);
             trueWind.text = Localization.Pick("True", "Real") + Wind(weather.windSpeedKnots, trueAngle);
@@ -115,8 +119,8 @@ namespace SailSim.UI
 
         private void RefreshSails()
         {
-            string hoisted = Localization.Pick("Hoisted", "Izado");
-            string eased = Localization.Pick("Eased", "Lascado");
+            string halyard = Localization.Pick("Halyard", "Driza");
+            string furler = Localization.Pick("Furler", "Enrollador");
             bool sheets = !rigging.ThrottleSelected;
             bool mainActive = sheets && rigging.ActiveSheetTarget == SailSelection.Mainsail;
             bool headActive = sheets && rigging.ActiveSheetTarget == rigging.SetHeadsail;
@@ -124,11 +128,11 @@ namespace SailSim.UI
 
             mainsail.text = Localization.SailName(SailSelection.Mainsail) + (reefs == 0 ? "" : "  ·  " +
                 Localization.Pick(reefs == 1 ? "1 reef" : $"{reefs} reefs", reefs == 1 ? "1 rizo" : $"{reefs} rizos"));
-            mainHoist.Set(hoisted, rigging.MainsailHoist, Percent(rigging.MainsailHoist), mainActive);
-            mainSheet.Set(eased, rigging.MainsailTrim, Percent(rigging.MainsailTrim), mainActive);
+            mainHoist.Set(halyard, rigging.MainsailHoist, Percent(rigging.MainsailHoist), mainActive);
+            ShowSheet(mainSheet, mainTelltales, physicsEngine.Mainsail, rigging.MainsailTrim, rigging.MainsailHoist, mainActive);
             headsail.text = Localization.SailName(rigging.SetHeadsail);
-            headHoist.Set(hoisted, rigging.HeadsailHoist, Percent(rigging.HeadsailHoist), headActive);
-            headSheet.Set(eased, rigging.HeadsailTrim, Percent(rigging.HeadsailTrim), headActive);
+            headHoist.Set(RiggingController.IsFurling(rigging.SetHeadsail) ? furler : halyard, rigging.HeadsailHoist, Percent(rigging.HeadsailHoist), headActive);
+            ShowSheet(headSheet, headTelltales, physicsEngine.Headsail, rigging.HeadsailTrim, rigging.HeadsailHoist, headActive);
             engine.text = Localization.Pick("Engine", "Motor");
             throttle.Set(Localization.Pick("Throttle", "Gas"), rigging.EngineThrottle,
                 rigging.EngineEngaged ? Percent(rigging.EngineThrottle) : Localization.Pick("off", "parado"),
@@ -136,6 +140,27 @@ namespace SailSim.UI
             triggers.text = "LT / RT:  " + (rigging.ThrottleSelected
                 ? Localization.Pick("Throttle", "Gas")
                 : Localization.SheetName(rigging.ActiveSheetTarget));
+        }
+
+        private void ShowSheet(BarRow sheet, TelltaleRow telltales, SailTrimState sail, float trim, float hoist, bool active)
+        {
+            bool toPort = sail.AngleDeg >= 0f;
+            string side = toPort ? Localization.Pick("P", "Br") : Localization.Pick("S", "Er");
+            sheet.SetSheet(
+                sail.Backed ? Localization.Pick("Backed", "Acuartelada") : Localization.Pick("Eased", "Lascado"),
+                trim, toPort, $"{Percent(trim)} {side}", active);
+
+            bool up = hoist > 0.02f;
+            // The windward telltale is on the side the sail is not on.
+            float windward = up && !sail.Backed ? sail.WindwardFlutter : 1f;
+            float leeward = up && !sail.Backed ? sail.LeewardFlutter : 1f;
+            string advice = !up || sail.Backed ? "–"
+                : windward > 0.3f ? Localization.Pick("trim in", "cazar")
+                : leeward > 0.3f ? Localization.Pick("ease", "lascar")
+                : Localization.Pick("good", "bien");
+            bool leewardIsPort = physicsEngine.LeewardSide > 0;
+            telltales.Set(Localization.Pick("Telltales", "Catavientos"),
+                leewardIsPort ? leeward : windward, leewardIsPort ? windward : leeward, advice);
         }
 
         private string Warnings(out bool danger)
@@ -184,9 +209,11 @@ namespace SailSim.UI
             Title(out mainsail);
             mainHoist = Row();
             mainSheet = Row();
+            panel.Add(mainTelltales = new TelltaleRow());
             Title(out headsail);
             headHoist = Row();
             headSheet = Row();
+            panel.Add(headTelltales = new TelltaleRow());
             Title(out engine);
             throttle = Row();
             triggers = Gauge.CreateLabel(20f, Gauge.Orange);
