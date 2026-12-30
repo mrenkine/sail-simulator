@@ -41,6 +41,8 @@ namespace SailSim.World
         [SerializeField] private float defaultDepthMeters = 12f;
         private BathymetryDataset activeDataset;
 
+        public BathymetryDataset Dataset => activeDataset;
+
         private void Awake()
         {
             string path = Path.Combine(Application.streamingAssetsPath, "Bathymetry", bathymetryFileName);

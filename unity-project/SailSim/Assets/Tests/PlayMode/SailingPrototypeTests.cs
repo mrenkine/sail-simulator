@@ -95,10 +95,24 @@ namespace SailSim.Tests.PlayMode
             while (rigging.ActiveSheetTarget != rigging.SetHeadsail) rigging.CycleSheetTarget(1);
             rigging.AdjustHalyard(-1f);
             InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(rigging.EngineEngaged);
+            Assert.AreEqual(0f, rigging.EngineThrottle, "Should start in neutral.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
             yield return new WaitForSeconds(60f);
             Report("motoring");
-            Assert.IsTrue(rigging.EngineEngaged);
-            Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(4f, 6f));
+            Assert.AreEqual(1f, rigging.EngineThrottle, 0.001f);
+            Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(5.5f, 7.5f));
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(8f);
+            Assert.AreEqual(0f, rigging.EngineThrottle, "Should stop at neutral.");
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(0.5f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(4f);
+            Assert.Less(rigging.EngineThrottle, 0f, "Should go astern after releasing the trigger.");
         }
 
         [UnityTest]
@@ -118,6 +132,18 @@ namespace SailSim.Tests.PlayMode
             Assert.IsFalse(rigging.HarborLoadout.HasMainsail);
             Assert.AreEqual(0f, rigging.MainsailHoist);
             Assert.IsFalse(rigging.EngineEngaged, "Confirming the menu must not also start the engine.");
+        }
+
+        [UnityTest]
+        public IEnumerator RealBathymetry_MatchesTheHarbour()
+        {
+            var depth = Object.FindAnyObjectByType<BathymetryLoader>();
+            Assert.That(depth.SampleDepthMeters(new Vector2(280f, 406f)), Is.InRange(2f, 6f), "Basin");
+            Assert.That(depth.SampleDepthMeters(new Vector2(217f, 203f)), Is.InRange(3f, 9f), "Entrance");
+            Assert.Less(depth.SampleDepthMeters(new Vector2(350f, 308f)), 0f, "Breakwater");
+            Assert.Greater(depth.SampleDepthMeters(new Vector2(770f, -154f)), 15f, "Open sea");
+            yield return null;
+            Assert.Greater(Object.FindAnyObjectByType<CoastMesh>().GetComponent<MeshFilter>().sharedMesh.vertexCount, 10000);
         }
 
         private IEnumerator Press(GamepadButton button)

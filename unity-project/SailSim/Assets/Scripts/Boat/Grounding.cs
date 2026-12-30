@@ -9,7 +9,7 @@ namespace SailSim.Boat
     {
         [SerializeField] private BathymetryLoader bathymetry;
         [SerializeField] private float draftMeters = 1.95f;
-        [Tooltip("Share of speed lost per second while aground.")]
+        [Tooltip("Share of speed lost per second for each metre the keel is into the bottom, plus one.")]
         [SerializeField] private float bottomDragPerSecond = 4f;
 
         private Rigidbody body;
@@ -29,7 +29,9 @@ namespace SailSim.Boat
             if (!IsAground) return;
             Vector3 velocity = body.linearVelocity;
             velocity.y = 0f;
-            body.AddForce(-velocity * bottomDragPerSecond, ForceMode.Acceleration);
+            // Capped so that a single physics step can stop the boat but never reverse it.
+            float drag = Mathf.Min(bottomDragPerSecond * (1f + draftMeters - DepthMeters), 1f / Time.fixedDeltaTime);
+            body.AddForce(-velocity * drag, ForceMode.Acceleration);
         }
 
         private void Measure() =>

@@ -11,8 +11,9 @@ namespace SailSim.Boat
         [SerializeField] private AuxiliaryEngine engine;
         [SerializeField] private float sheetSpeedPerSecond = 0.4f;
         [SerializeField] private float halyardSpeedPerSecond = 0.25f;
-        [Tooltip("The confirmed mapping has no throttle control, so the engine runs at this setting.")]
-        [SerializeField, Range(0f, 1f)] private float cruiseThrottle = 0.6f;
+        [SerializeField] private float throttleSpeedPerSecond = 0.5f;
+
+        private bool heldInNeutral;
 
         private void Update()
         {
@@ -22,12 +23,28 @@ namespace SailSim.Boat
             if (sailInput.ReefStep != 0) rigging.SetReefLevel(rigging.ReefLevel + sailInput.ReefStep);
             if (sailInput.EnginePressed) rigging.ToggleEngine();
             if (sailInput.AnchorPressed) rigging.ToggleAnchor();
-            rigging.AdjustActiveSheet(sailInput.SheetTrimDelta * sheetSpeedPerSecond * Time.deltaTime);
+            if (rigging.ThrottleSelected) AdjustThrottle(sailInput.SheetTrimDelta);
+            else rigging.AdjustActiveSheet(sailInput.SheetTrimDelta * sheetSpeedPerSecond * Time.deltaTime);
             rigging.AdjustHalyard(sailInput.HalyardDelta * halyardSpeedPerSecond * Time.deltaTime);
 
             if (engine == null) return;
             engine.SetEngineRunning(rigging.EngineEngaged);
-            engine.SetThrottle(rigging.EngineEngaged ? cruiseThrottle : 0f);
+            engine.SetThrottle(rigging.EngineThrottle);
+        }
+
+        /// <summary>RT adds throttle and LT takes it off. It stops at neutral until the trigger is released.</summary>
+        private void AdjustThrottle(float trigger)
+        {
+            if (Mathf.Approximately(trigger, 0f)) heldInNeutral = false;
+            if (heldInNeutral) return;
+
+            float before = rigging.EngineThrottle;
+            rigging.AdjustThrottle(trigger * throttleSpeedPerSecond * Time.deltaTime);
+            if (before * rigging.EngineThrottle < 0f)
+            {
+                rigging.AdjustThrottle(-rigging.EngineThrottle);
+                heldInNeutral = true;
+            }
         }
     }
 }

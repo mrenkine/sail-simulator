@@ -152,6 +152,8 @@ namespace SailSim.UI
             text.Append("\nD-pad: choose and change   A: select");
             if (HasSailed) text.Append("   Y: back to sailing");
 
+            text.Append("\n\nDepths: ICGC (CC BY 4.0). Weather: Open-Meteo (CC BY 4.0). Not for navigation.");
+
             var content = new GUIContent(text.ToString());
             Vector2 size = style.CalcSize(content);
             GUI.Box(new Rect((Screen.width - size.x) / 2f, (Screen.height - size.y) / 2f, size.x, size.y), content, style);
