@@ -38,6 +38,8 @@ namespace SailSim.Environment
 
         public MarineWeatherSnapshot ActiveSnapshot => activeSnapshot;
 
+        private void Awake() => RefreshWeather();
+
         public void SetManualOverride(bool enabled)
         {
             useManualOverride = enabled;

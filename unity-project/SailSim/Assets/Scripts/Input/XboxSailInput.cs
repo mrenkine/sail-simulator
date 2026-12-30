@@ -1,33 +1,76 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace SailSim.Input
 {
+    /// <summary>Reads the Xbox controller using the mapping confirmed in docs/sail.md.</summary>
+    [DefaultExecutionOrder(-100)]
     public sealed class XboxSailInput : MonoBehaviour
     {
-        [SerializeField] private float rudderInput;
-        [SerializeField] private Vector2 cameraOrbitDelta;
-        [SerializeField] private float sheetTrimDelta;
-        [SerializeField] private float halyardDelta;
+        // Same values as Assets/Input/xbox_controller_bindings.json.
+        [SerializeField] private float leftStickDeadzone = 0.12f;
+        [SerializeField] private float rightStickDeadzone = 0.15f;
+        [SerializeField] private float triggerThreshold = 0.08f;
 
-        public float RudderInput => rudderInput;
-        public Vector2 CameraOrbitDelta => cameraOrbitDelta;
-        public float SheetTrimDelta => sheetTrimDelta;
-        public float HalyardDelta => halyardDelta;
+        /// <summary>-1 is full port, 1 is full starboard.</summary>
+        public float RudderInput { get; private set; }
+        public Vector2 CameraOrbitDelta { get; private set; }
+        /// <summary>Negative trims in (LT), positive eases (RT).</summary>
+        public float SheetTrimDelta { get; private set; }
+        /// <summary>Positive hoists, negative lowers.</summary>
+        public float HalyardDelta { get; private set; }
+        /// <summary>1 takes in a reef, -1 shakes one out, 0 otherwise.</summary>
+        public int ReefStep { get; private set; }
+        /// <summary>1 selects the next sheet, -1 the previous one, 0 otherwise.</summary>
+        public int SheetCycleStep { get; private set; }
+        public bool EnginePressed { get; private set; }
+        public bool AnchorPressed { get; private set; }
+        public bool ViewPressed { get; private set; }
+        public bool MenuPressed { get; private set; }
 
         private void Update()
         {
-            PollAxes();
-            PollDiscreteActions();
+            Gamepad pad = Gamepad.current;
+            if (pad == null)
+            {
+                Clear();
+                return;
+            }
+
+            RudderInput = ApplyDeadzone(pad.leftStick.x.ReadUnprocessedValue(), leftStickDeadzone);
+            Vector2 orbit = pad.rightStick.ReadUnprocessedValue();
+            float magnitude = orbit.magnitude;
+            CameraOrbitDelta = magnitude > 0f
+                ? orbit / magnitude * ApplyDeadzone(magnitude, rightStickDeadzone)
+                : Vector2.zero;
+            SheetTrimDelta = ApplyDeadzone(pad.rightTrigger.ReadUnprocessedValue(), triggerThreshold)
+                           - ApplyDeadzone(pad.leftTrigger.ReadUnprocessedValue(), triggerThreshold);
+            HalyardDelta = Axis(pad.dpad.up.isPressed, pad.dpad.down.isPressed);
+            ReefStep = Axis(pad.dpad.left.wasPressedThisFrame, pad.dpad.right.wasPressedThisFrame);
+            SheetCycleStep = Axis(pad.rightShoulder.wasPressedThisFrame, pad.leftShoulder.wasPressedThisFrame);
+            EnginePressed = pad.buttonSouth.wasPressedThisFrame;
+            AnchorPressed = pad.buttonEast.wasPressedThisFrame;
+            ViewPressed = pad.buttonWest.wasPressedThisFrame;
+            MenuPressed = pad.buttonNorth.wasPressedThisFrame;
         }
 
-        private void PollAxes()
+        /// <summary>Ignores small inputs and rescales the rest so that output still starts at zero.</summary>
+        public static float ApplyDeadzone(float value, float deadzone)
         {
-            rudderInput = 0f;
-            cameraOrbitDelta = Vector2.zero;
-            sheetTrimDelta = 0f;
-            halyardDelta = 0f;
+            float magnitude = Mathf.Abs(value);
+            return magnitude <= deadzone
+                ? 0f
+                : Mathf.Sign(value) * Mathf.Clamp01((magnitude - deadzone) / (1f - deadzone));
         }
 
-        private void PollDiscreteActions() { }
+        private static int Axis(bool positive, bool negative) => (positive ? 1 : 0) - (negative ? 1 : 0);
+
+        private void Clear()
+        {
+            RudderInput = SheetTrimDelta = HalyardDelta = 0f;
+            CameraOrbitDelta = Vector2.zero;
+            ReefStep = SheetCycleStep = 0;
+            EnginePressed = AnchorPressed = ViewPressed = MenuPressed = false;
+        }
     }
 }

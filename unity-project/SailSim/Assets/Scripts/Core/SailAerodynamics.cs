@@ -21,7 +21,6 @@ namespace SailSim.Core
     {
         private const float AirDensityKgPerM3 = 1.225f;
         private const float KnotsToMetersPerSecond = 0.514444f;
-        private const float MetersPerSecondToKnots = 1.943844f;
 
         private readonly float referenceSailAreaM2;
         private readonly float vesselMassKg;
@@ -109,9 +108,8 @@ namespace SailSim.Core
             float estimatedHeelDeg = Mathf.Clamp(heelingMoment / rightingMomentPerDegNm, -42f, 42f);
             float estimatedLeewayDeg = Mathf.Clamp(sideForce / (vesselMassKg * keelLateralAreaM2 * 0.25f), 0f, 18f);
 
-            float polarContribution = polarTargetSpeedKnots * areaRatio * (0.35f + 0.65f * trimEfficiency);
-            float aeroDriveKnots = Mathf.Max(0f, driveForce / Mathf.Max(1f, vesselMassKg * 0.35f)) * MetersPerSecondToKnots;
-            float estimatedSpeedKnots = Mathf.Max(0f, polarContribution * 0.75f + aeroDriveKnots * 0.25f);
+            // Full sail and perfect trim reach the polar speed.
+            float estimatedSpeedKnots = Mathf.Max(0f, polarTargetSpeedKnots * areaRatio * (0.35f + 0.65f * trimEfficiency));
 
             float absTwa = Mathf.Abs(trueWindAngleDeg);
             bool accidentalJibeRisk =

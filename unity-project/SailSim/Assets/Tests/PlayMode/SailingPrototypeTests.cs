@@ -1,0 +1,95 @@
+using System.Collections;
+using NUnit.Framework;
+using SailSim.Boat;
+using SailSim.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace SailSim.Tests.PlayMode
+{
+    /// <summary>Sails the real prototype scene, which starts with 14.5 knots of wind on the starboard beam.</summary>
+    public sealed class SailingPrototypeTests
+    {
+        private Gamepad pad;
+        private PhysicsEngine boat;
+        private RiggingController rigging;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return SceneManager.LoadSceneAsync("SailingPrototype");
+            boat = Object.FindAnyObjectByType<PhysicsEngine>();
+            rigging = boat.GetComponent<RiggingController>();
+            Time.timeScale = 10f;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.timeScale = 1f;
+            InputSystem.RemoveDevice(pad);
+        }
+
+        [UnityTest]
+        public IEnumerator BeamReach_SailsForwardUprightAndMakesLeewayDownwind()
+        {
+            yield return new WaitForSeconds(60f);
+            Report("beam reach");
+            Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(3f, 9f));
+            Assert.That(boat.HeelAngleDeg, Is.InRange(1f, 35f), "Should heel to port, away from the wind.");
+            Assert.That(boat.LeewayAngleDeg, Is.InRange(-12f, -0.1f), "Should drift to port, away from the wind.");
+            Assert.That(boat.transform.position.y, Is.InRange(-1.5f, 1.5f), "Should float.");
+        }
+
+        [UnityTest]
+        public IEnumerator Rudder_TurnsTowardTheStick()
+        {
+            yield return new WaitForSeconds(30f);
+            float before = boat.HeadingDeg;
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            yield return new WaitForSeconds(3f);
+            Report("after 3 s of starboard rudder, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
+            Assert.That(Mathf.DeltaAngle(before, boat.HeadingDeg), Is.InRange(5f, 120f));
+        }
+
+        [UnityTest]
+        public IEnumerator Triggers_TrimAndEaseTheMainsheet()
+        {
+            float start = rigging.MainsailTrim;
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSeconds(0.5f);
+            float eased = rigging.MainsailTrim;
+            Assert.Greater(eased, start);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(1f);
+            Assert.Less(rigging.MainsailTrim, eased);
+        }
+
+        [UnityTest]
+        public IEnumerator EngineButton_MotorsWithSailsDown()
+        {
+            rigging.AdjustHalyard(-1f);
+            rigging.CycleSheetTarget(1);
+            rigging.AdjustHalyard(-1f);
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
+            yield return new WaitForSeconds(60f);
+            Report("motoring");
+            Assert.IsTrue(rigging.EngineEngaged);
+            Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(4f, 6f));
+        }
+
+        private void Report(string label) => Debug.Log(
+            $"[sail test] {label}: {boat.BoatSpeedOverGroundKnots:0.00} kn, heel {boat.HeelAngleDeg:0.0}, " +
+            $"leeway {boat.LeewayAngleDeg:0.0}, AWS {boat.ApparentWindSpeedKnots:0.0}, AWA {boat.ApparentWindAngleDeg:0}, " +
+            $"y {boat.transform.position.y:0.00}, pitch {Mathf.DeltaAngle(0f, boat.transform.eulerAngles.x):0.0}");
+    }
+}
