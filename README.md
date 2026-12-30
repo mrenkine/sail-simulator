@@ -24,8 +24,8 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 | :--- | :--- |
 | **Left Stick** | Rudder / helm (port / starboard) |
 | **Right Stick** | Third-person orbital camera |
-| **LT / RT** | Trim / ease active sheet |
-| **LB / RB** | Cycle active sheet (Main / Jib / Genoa) |
+| **LT / RT** | Trim / ease active sheet, or less / more throttle |
+| **LB / RB** | Cycle active control (sails on board, and throttle while the engine runs) |
 | **D-Pad (Up / Down)** | Raise / lower halyards |
 | **D-Pad (Left / Right)** | Reef in / out |
 | **A / B / X / Y** | Engine, anchor, camera/zoom, weather/port menu |
@@ -47,6 +47,13 @@ Configure the following secrets under **Settings → Secrets and variables → A
 1. Download the `sail-xbox-uwp` artifact from the completed GitHub Actions run.
 2. Open your Xbox Device Portal in a browser (`https://<xbox-ip>:11443`).
 3. Upload and install the `.msix` / `.appx` package under **Apps → Add**.
+
+## Data Sources
+
+- **Depths and coast:** Institut Cartogràfic i Geològic de Catalunya (ICGC), [bathymetry v2.1](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Bathymetry), CC BY 4.0, resampled to 5 m by `tools/import_bathymetry.py`.
+- **Weather:** [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
+
+Not for navigation.
 
 ## MVP Roadmap
 

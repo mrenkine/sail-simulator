@@ -49,9 +49,49 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The Unity image does not fit on C:, so Docker stores it on the NTFS drive with
+      # the most free space (Windows containers do not support ReFS).
+      # Docker also sometimes fails to start when the runner boots, and restarting it
+      # helps: https://github.com/actions/runner-images/issues/13729
+      - name: Prepare Docker
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $volumes = Get-Volume | Where-Object { $_.DriveLetter -and $_.DriveType -eq 'Fixed' }
+          foreach ($v in $volumes) {
+            Write-Host ("{0}: {1}, {2:N0} GB free of {3:N0} GB" -f $v.DriveLetter, $v.FileSystem, ($v.SizeRemaining / 1GB), ($v.Size / 1GB))
+          }
+
+          $target = $volumes | Where-Object FileSystem -eq 'NTFS' | Sort-Object SizeRemaining -Descending | Select-Object -First 1
+          if ($target -and $target.DriveLetter -ne 'C') {
+            $dataRoot = "$($target.DriveLetter):\docker"
+            $configPath = "$env:ProgramData\docker\config\daemon.json"
+            $config = @{}
+            if (Test-Path $configPath) { $config = Get-Content $configPath -Raw | ConvertFrom-Json -AsHashtable }
+            $config['data-root'] = $dataRoot
+            New-Item -ItemType Directory -Force $dataRoot, (Split-Path $configPath) | Out-Null
+            $config | ConvertTo-Json -Depth 10 | Set-Content $configPath
+            Restart-Service docker -Force -ErrorAction Continue
+          }
+
+          foreach ($attempt in 1..10) {
+            docker version *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Docker is ready, storing images in $(docker info --format '{{.DockerRootDir}}')."
+              exit 0
+            }
+            Write-Host "Docker is not ready, restarting it (attempt $attempt)."
+            Restart-Service docker -Force -ErrorAction Continue
+            Start-Sleep -Seconds 10
+          }
+          Get-Service docker
+          Write-Host '::error::Docker did not start. Re-run the job to get a different runner.'
+          exit 1
+
       # Exports a Visual Studio solution, not an installable package.
       - name: Export UWP solution from Unity
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@v6
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
@@ -62,6 +102,23 @@ jobs:
           buildsPath: build
           buildName: SailSim
           versioning: None
+
+      # The exported project uses files in Unity's install folder, which only
+      # exists inside the image, so copy them to the same path on the runner.
+      - name: Copy Unity's UWP libraries from the image
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $image = docker images --format '{{.Repository}}:{{.Tag}}' | Where-Object { $_ -like 'unityci/editor:*universal-windows-platform*' } | Select-Object -First 1
+          if (-not $image) { throw 'The Unity image is not on this runner.' }
+          $version = (Get-Content "$env:PROJECT_PATH/ProjectSettings/ProjectVersion.txt" | Select-String '^m_EditorVersion: (.+)$').Matches[0].Groups[1].Value
+          $engines = "C:\UnityEditor\$version\Editor\Data\PlaybackEngines"
+          New-Item -ItemType Directory -Force $engines | Out-Null
+          $container = docker create $image
+          docker cp "${container}:$engines\MetroSupport" $engines
+          docker rm $container | Out-Null
+          if (-not (Test-Path "$engines\MetroSupport\Players\UAP\il2cpp\x64\Master\baselib.dll.lib")) { throw "baselib.dll.lib was not copied to $engines" }
 
       - uses: microsoft/setup-msbuild@v2
 

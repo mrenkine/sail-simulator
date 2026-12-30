@@ -28,22 +28,30 @@ namespace SailSim.Boat
 
         [Header("Active Rig State")]
         [SerializeField] private SailSelection activeSheetTarget = SailSelection.Mainsail;
+        [Tooltip("The headsail on the forestay. Another one can only go up once this one is down.")]
+        [SerializeField] private SailSelection setHeadsail = SailSelection.Genoa;
         [SerializeField, Range(0f, 1f)] private float mainsailHoist = 1f;
         [SerializeField, Range(0f, 1f)] private float headsailHoist = 1f;
         [SerializeField, Range(0f, 1f)] private float mainsailTrim = 0.5f;
         [SerializeField, Range(0f, 1f)] private float headsailTrim = 0.5f;
         [SerializeField, Range(0, 3)] private int reefLevel;
         [SerializeField] private bool engineEngaged;
+        [Tooltip("-1 is full astern, 1 is full ahead.")]
+        [SerializeField, Range(-1f, 1f)] private float engineThrottle;
         [SerializeField] private bool anchorDeployed;
 
         public HarborLoadoutConfig HarborLoadout => harborLoadout;
         public SailSelection ActiveSheetTarget => activeSheetTarget;
+        public SailSelection SetHeadsail => setHeadsail;
         public float MainsailHoist => mainsailHoist;
         public float HeadsailHoist => headsailHoist;
         public float MainsailTrim => mainsailTrim;
         public float HeadsailTrim => headsailTrim;
         public int ReefLevel => reefLevel;
         public bool EngineEngaged => engineEngaged;
+        public float EngineThrottle => engineThrottle;
+        /// <summary>True when the triggers control the throttle instead of a sheet.</summary>
+        public bool ThrottleSelected { get; private set; }
         public bool AnchorDeployed => anchorDeployed;
 
         public void ApplyHarborLoadout(HarborLoadoutConfig config)
@@ -54,6 +62,9 @@ namespace SailSim.Boat
             reefLevel = config.InitialReefLevel;
             mainsailHoist = config.HasMainsail ? config.InitialMainsailHoist : 0f;
             headsailHoist = HasAnyHeadsail() ? config.InitialHeadsailHoist : 0f;
+            if (!config.HasSail(setHeadsail)) setHeadsail = GetFirstAvailableHeadsail();
+            SetEngine(false);
+            anchorDeployed = false;
             mainsailTrim = config.InitialMainsailTrim;
             headsailTrim = config.InitialHeadsailTrim;
 
@@ -63,24 +74,34 @@ namespace SailSim.Boat
             }
         }
 
+        /// <summary>Steps through the sails on board, and the throttle while the engine is running.</summary>
         public void CycleSheetTarget(int direction)
         {
             List<SailSelection> available = GetAvailableSails();
-            if (available.Count == 0) return;
+            int count = available.Count + (engineEngaged ? 1 : 0);
+            if (count == 0) return;
 
-            int currentIndex = available.IndexOf(activeSheetTarget);
+            int currentIndex = ThrottleSelected ? available.Count : available.IndexOf(activeSheetTarget);
             int step = direction >= 0 ? 1 : -1;
             int nextIndex = currentIndex < 0
                 ? 0
-                : (currentIndex + step + available.Count) % available.Count;
+                : (currentIndex + step + count) % count;
 
-            activeSheetTarget = available[nextIndex];
+            ThrottleSelected = nextIndex == available.Count;
+            if (!ThrottleSelected) activeSheetTarget = available[nextIndex];
+        }
+
+        public void AdjustThrottle(float delta)
+        {
+            if (engineEngaged) engineThrottle = Mathf.Clamp(engineThrottle + delta, -1f, 1f);
         }
 
         public void AdjustActiveSheet(float delta)
         {
+            if (ThrottleSelected) return;
             if (HarborLoadoutConfig.IsHeadsail(activeSheetTarget))
             {
+                if (activeSheetTarget != setHeadsail) return;
                 headsailTrim = Mathf.Clamp01(headsailTrim + delta);
             }
             else
@@ -91,9 +112,15 @@ namespace SailSim.Boat
 
         public void AdjustHalyard(float delta)
         {
+            if (ThrottleSelected) return;
             if (HarborLoadoutConfig.IsHeadsail(activeSheetTarget))
             {
                 if (!HasAnyHeadsail()) return;
+                if (activeSheetTarget != setHeadsail)
+                {
+                    if (headsailHoist > 0f || delta <= 0f) return;
+                    setHeadsail = activeSheetTarget;
+                }
                 headsailHoist = Mathf.Clamp01(headsailHoist + delta);
             }
             else
@@ -111,7 +138,15 @@ namespace SailSim.Boat
         public void ToggleEngine()
         {
             if (harborLoadout == null || !harborLoadout.HasInboardEngine) return;
-            engineEngaged = !engineEngaged;
+            SetEngine(!engineEngaged);
+        }
+
+        /// <summary>The engine starts in neutral with the triggers on the throttle.</summary>
+        private void SetEngine(bool running)
+        {
+            engineEngaged = running;
+            engineThrottle = 0f;
+            ThrottleSelected = running;
         }
 
         public void ToggleAnchor()
@@ -133,6 +168,12 @@ namespace SailSim.Boat
                 }
             }
             return result;
+        }
+
+        private SailSelection GetFirstAvailableHeadsail()
+        {
+            if (harborLoadout.HasGenoa) return SailSelection.Genoa;
+            return GetAvailableSails().Find(HarborLoadoutConfig.IsHeadsail);
         }
 
         private SailSelection GetFirstAvailableSail()

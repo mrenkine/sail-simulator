@@ -13,6 +13,10 @@ namespace SailSim.Input
         [SerializeField] private float minPitchDeg = 8f;
         [SerializeField] private float maxPitchDeg = 70f;
 
+        [Tooltip("The view button steps through these distances.")]
+        [SerializeField] private float[] zoomDistances = { 18f, 30f, 12f };
+
+        private int zoomIndex;
         private float yawDeg;
         private float pitchDeg = 22f;
 
@@ -21,6 +25,11 @@ namespace SailSim.Input
             if (target == null) return;
             if (sailInput != null)
             {
+                if (sailInput.ViewPressed && zoomDistances.Length > 0)
+                {
+                    zoomIndex = (zoomIndex + 1) % zoomDistances.Length;
+                    distance = zoomDistances[zoomIndex];
+                }
                 Vector2 delta = sailInput.CameraOrbitDelta;
                 yawDeg += delta.x * yawSpeedDegPerSec * Time.deltaTime;
                 pitchDeg = Mathf.Clamp(pitchDeg - delta.y * pitchSpeedDegPerSec * Time.deltaTime, minPitchDeg, maxPitchDeg);

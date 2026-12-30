@@ -35,5 +35,32 @@ namespace SailSim.Tests.EditMode
         {
             Assert.AreEqual(SailSelection.Mainsail, riggingController.ActiveSheetTarget);
         }
+
+        [Test]
+        public void AdjustHalyard_ChangesHeadsailOnlyAfterLoweringTheOldOne()
+        {
+            riggingController.CycleSheetTarget(1); // Jib, while the genoa is up.
+            riggingController.AdjustHalyard(1f);
+            Assert.AreEqual(SailSelection.Genoa, riggingController.SetHeadsail);
+
+            riggingController.CycleSheetTarget(1);
+            riggingController.AdjustHalyard(-1f);
+            riggingController.CycleSheetTarget(-1);
+            riggingController.AdjustHalyard(1f);
+            Assert.AreEqual(SailSelection.Jib, riggingController.SetHeadsail);
+            Assert.AreEqual(1f, riggingController.HeadsailHoist);
+        }
+
+        [Test]
+        public void ApplyHarborLoadout_WithOnlyStormJib_SetsThatSail()
+        {
+            var config = new HarborLoadoutConfig();
+            foreach (SailSelection sail in System.Enum.GetValues(typeof(SailSelection)))
+                config.SetSail(sail, sail == SailSelection.StormJib);
+            riggingController.ApplyHarborLoadout(config);
+            Assert.AreEqual(SailSelection.StormJib, riggingController.SetHeadsail);
+            Assert.AreEqual(SailSelection.StormJib, riggingController.ActiveSheetTarget);
+            Assert.AreEqual(0f, riggingController.MainsailHoist);
+        }
     }
 }

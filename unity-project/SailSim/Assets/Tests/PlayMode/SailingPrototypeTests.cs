@@ -1,0 +1,176 @@
+using System.Collections;
+using NUnit.Framework;
+using SailSim.Boat;
+using SailSim.Core;
+using SailSim.UI;
+using SailSim.World;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace SailSim.Tests.PlayMode
+{
+    /// <summary>Sails the real prototype scene, which starts with 14.5 knots of wind on the starboard beam.</summary>
+    public sealed class SailingPrototypeTests
+    {
+        private Gamepad pad;
+        private PhysicsEngine boat;
+        private RiggingController rigging;
+        private HarborMenu menu;
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#if UNITY_EDITOR
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+#endif
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return SceneManager.LoadSceneAsync("SailingPrototype");
+            boat = Object.FindAnyObjectByType<PhysicsEngine>();
+            rigging = boat.GetComponent<RiggingController>();
+            menu = boat.GetComponent<HarborMenu>();
+            yield return null;
+        }
+
+        private void StartSailing()
+        {
+            menu.CastOff();
+            Time.timeScale = 10f;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.timeScale = 1f;
+            InputSystem.RemoveDevice(pad);
+        }
+
+        [UnityTest]
+        public IEnumerator BeamReach_SailsForwardUprightAndMakesLeewayDownwind()
+        {
+            StartSailing();
+            yield return new WaitForSeconds(60f);
+            Report("beam reach");
+            Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(3f, 9f));
+            Assert.That(boat.HeelAngleDeg, Is.InRange(1f, 35f), "Should heel to port, away from the wind.");
+            Assert.That(boat.LeewayAngleDeg, Is.InRange(-12f, -0.1f), "Should drift to port, away from the wind.");
+            Assert.That(boat.transform.position.y, Is.InRange(-1.5f, 1.5f), "Should float.");
+        }
+
+        [UnityTest]
+        public IEnumerator Rudder_TurnsTowardTheStick()
+        {
+            StartSailing();
+            yield return new WaitForSeconds(30f);
+            float before = boat.HeadingDeg;
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            yield return new WaitForSeconds(3f);
+            Report("after 3 s of starboard rudder, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
+            Assert.That(Mathf.DeltaAngle(before, boat.HeadingDeg), Is.InRange(5f, 120f));
+        }
+
+        [UnityTest]
+        public IEnumerator Triggers_TrimAndEaseTheMainsheet()
+        {
+            StartSailing();
+            float start = rigging.MainsailTrim;
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSeconds(0.5f);
+            float eased = rigging.MainsailTrim;
+            Assert.Greater(eased, start);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(1f);
+            Assert.Less(rigging.MainsailTrim, eased);
+        }
+
+        [UnityTest]
+        public IEnumerator EngineButton_MotorsWithSailsDown()
+        {
+            StartSailing();
+            rigging.AdjustHalyard(-1f);
+            while (rigging.ActiveSheetTarget != rigging.SetHeadsail) rigging.CycleSheetTarget(1);
+            rigging.AdjustHalyard(-1f);
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South));
+            yield return new WaitForSeconds(1f);
+            Assert.IsTrue(rigging.EngineEngaged);
+            Assert.AreEqual(0f, rigging.EngineThrottle, "Should start in neutral.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSeconds(60f);
+            Report("motoring");
+            Assert.AreEqual(1f, rigging.EngineThrottle, 0.001f);
+            Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(5.5f, 7.5f));
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(8f);
+            Assert.AreEqual(0f, rigging.EngineThrottle, "Should stop at neutral.");
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(0.5f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(4f);
+            Assert.Less(rigging.EngineThrottle, 0f, "Should go astern after releasing the trigger.");
+        }
+
+        [UnityTest]
+        public IEnumerator Menu_ChoosesSailsWithTheControllerAndCastsOff()
+        {
+            Assert.IsTrue(menu.IsOpen);
+            Assert.AreEqual(0f, Time.timeScale);
+
+            // Down to "Mainsail" and leave it ashore, then back up to cast off.
+            yield return Press(GamepadButton.DpadDown);
+            yield return Press(GamepadButton.South);
+            yield return Press(GamepadButton.DpadUp);
+            yield return Press(GamepadButton.South);
+
+            Assert.IsFalse(menu.IsOpen);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.IsFalse(rigging.HarborLoadout.HasMainsail);
+            Assert.AreEqual(0f, rigging.MainsailHoist);
+            Assert.IsFalse(rigging.EngineEngaged, "Confirming the menu must not also start the engine.");
+        }
+
+        [UnityTest]
+        public IEnumerator RealBathymetry_MatchesTheHarbour()
+        {
+            var depth = Object.FindAnyObjectByType<BathymetryLoader>();
+            Assert.That(depth.SampleDepthMeters(new Vector2(280f, 406f)), Is.InRange(2f, 6f), "Basin");
+            Assert.That(depth.SampleDepthMeters(new Vector2(217f, 203f)), Is.InRange(3f, 9f), "Entrance");
+            Assert.Less(depth.SampleDepthMeters(new Vector2(350f, 308f)), 0f, "Breakwater");
+            Assert.Greater(depth.SampleDepthMeters(new Vector2(770f, -154f)), 15f, "Open sea");
+            yield return null;
+            Assert.Greater(Object.FindAnyObjectByType<CoastMesh>().GetComponent<MeshFilter>().sharedMesh.vertexCount, 10000);
+        }
+
+        private IEnumerator Press(GamepadButton button)
+        {
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(button));
+            yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
+        }
+
+        private void Report(string label) => Debug.Log(
+            $"[sail test] {label}: {boat.BoatSpeedOverGroundKnots:0.00} kn, heel {boat.HeelAngleDeg:0.0}, " +
+            $"leeway {boat.LeewayAngleDeg:0.0}, AWS {boat.ApparentWindSpeedKnots:0.0}, AWA {boat.ApparentWindAngleDeg:0}, " +
+            $"y {boat.transform.position.y:0.00}, pitch {Mathf.DeltaAngle(0f, boat.transform.eulerAngles.x):0.0}");
+
+        [UnityTest]
+        public IEnumerator ShallowWater_StopsTheBoat()
+        {
+            StartSailing();
+            yield return new WaitForSeconds(20f);
+            float sailing = boat.BoatSpeedOverGroundKnots;
+            Object.FindAnyObjectByType<BathymetryLoader>().LoadBathymetry(
+                @"{""hazards"": [{ ""position_xz"": [0, 0], ""radius_meters"": 5000, ""depth_meters"": 1 }]}");
+            yield return new WaitForSeconds(10f);
+            Report("aground");
+            Assert.IsTrue(boat.GetComponent<Grounding>().IsAground);
+            Assert.Less(boat.BoatSpeedOverGroundKnots, sailing * 0.3f);
+        }
+    }
+}

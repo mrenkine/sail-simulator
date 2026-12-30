@@ -1,4 +1,3 @@
-using SailSim.Input;
 using UnityEngine;
 
 namespace SailSim.Boat
@@ -6,10 +5,8 @@ namespace SailSim.Boat
     [RequireComponent(typeof(Rigidbody))]
     public sealed class AuxiliaryEngine : MonoBehaviour
     {
-        [SerializeField] private XboxSailInput sailInput;
-        [SerializeField] private bool engineRunning = true;
+        [SerializeField] private bool engineRunning;
         [SerializeField] private float maxThrustNewtons = 3200f;
-        [SerializeField] private float rudderTorque = 1800f;
         [SerializeField, Range(-1f, 1f)] private float throttle;
 
         private Rigidbody body;
@@ -22,11 +19,8 @@ namespace SailSim.Boat
 
         private void FixedUpdate()
         {
-            float rudder = sailInput != null ? sailInput.RudderInput : 0f;
-            if (engineRunning && Mathf.Abs(throttle) > 0.01f)
-                body.AddForce(transform.forward * (throttle * maxThrustNewtons), ForceMode.Force);
-            if (Mathf.Abs(rudder) > 0.01f)
-                body.AddTorque(Vector3.up * (rudder * rudderTorque), ForceMode.Force);
+            if (engineRunning)
+                body.AddForce(Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized * (throttle * maxThrustNewtons));
         }
     }
 }

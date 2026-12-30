@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using SailSim.Boat;
 using SailSim.Core;
 
 namespace SailSim.Tests.EditMode
@@ -22,5 +23,24 @@ namespace SailSim.Tests.EditMode
         [TestCase(40f)]
         [TestCase(-40f)]
         public void DriveForce_CloseHauledAndTrimmed_PushesForward(float angle) => Assert.Greater(DriveForce(angle), 0f);
+
+        [Test]
+        public void EstimatedSpeed_FullSailAndPerfectTrim_ReachesPolarSpeed()
+        {
+            // At 160 degrees the ideal trim is fully eased.
+            var state = new SailAerodynamics().Evaluate(
+                trueWindSpeedKnots: 14f, trueWindAngleDeg: 165f, polarTargetSpeedKnots: 6f,
+                apparentWindSpeedKnots: 9f, apparentWindAngleDeg: 160f,
+                mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 1f, reefLevel: 0);
+            Assert.AreEqual(6f, state.estimatedSpeedKnots, 0.01f);
+        }
+
+        [Test]
+        public void Gennaker_WorksDownwindButNotUpwind()
+        {
+            Assert.AreEqual(0f, SailAerodynamics.GetHeadsailAreaRatio(SailSelection.GennakerSpinnaker, 35f));
+            Assert.Greater(SailAerodynamics.GetHeadsailAreaRatio(SailSelection.GennakerSpinnaker, -120f),
+                SailAerodynamics.GenoaAreaRatio);
+        }
     }
 }

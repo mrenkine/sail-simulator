@@ -1,0 +1,4 @@
+<linker>
+  <!-- JSON data classes are only created through reflection, so console builds would strip parts of them. -->
+  <assembly fullname="SailSim" preserve="all" />
+</linker>

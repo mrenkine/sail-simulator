@@ -1,14 +1,18 @@
 using SailSim.Boat;
 using SailSim.Environment;
+using SailSim.Input;
 using UnityEngine;
 
 namespace SailSim.Core
 {
+    /// <summary>Applies sail, hull and rudder forces to the boat and reports how it is sailing.</summary>
+    [RequireComponent(typeof(Rigidbody))]
     public sealed class PhysicsEngine : MonoBehaviour
     {
         [Header("Dependencies")]
         [SerializeField] private WeatherProvider weatherProvider;
         [SerializeField] private RiggingController riggingController;
+        [SerializeField] private XboxSailInput sailInput;
         [SerializeField] private TextAsset polarJsonAsset;
 
         [Header("Vessel Aerodynamics")]
@@ -27,17 +31,24 @@ namespace SailSim.Core
 
         private PolarTable polarTable;
         private SailAerodynamics sailAerodynamics;
-        private float polarTargetSpeedKnots;
+        private HullDynamics hull;
+        private Rigidbody body;
+        private SailAerodynamicState sailState;
 
+        public float HeadingDeg => transform.eulerAngles.y;
         public float BoatSpeedOverGroundKnots => boatSpeedOverGroundKnots;
         public float ApparentWindSpeedKnots => apparentWindSpeedKnots;
         public float ApparentWindAngleDeg => apparentWindAngleDeg;
+        /// <summary>Positive when heeled to port.</summary>
         public float HeelAngleDeg => heelAngleDeg;
+        /// <summary>Positive when drifting to starboard.</summary>
         public float LeewayAngleDeg => leewayAngleDeg;
         public bool AccidentalJibeRisk => accidentalJibeRisk;
 
         private void Awake()
         {
+            body = GetComponent<Rigidbody>();
+            hull = new HullDynamics(keelLateralAreaM2, rightingMomentPerDegNm);
             sailAerodynamics = new SailAerodynamics(referenceSailAreaM2, vesselMassKg, rightingMomentPerDegNm, keelLateralAreaM2);
             if (polarJsonAsset != null && !string.IsNullOrWhiteSpace(polarJsonAsset.text))
                 polarTable = PolarTable.FromJson(polarJsonAsset.text);
@@ -45,34 +56,53 @@ namespace SailSim.Core
 
         private void FixedUpdate()
         {
-            ComputeApparentWind();
-            EvaluatePolarPerformance();
-            UpdateHydrodynamics(Time.fixedDeltaTime);
+            MeasureMotion(out Vector3 forward, out Vector3 starboard, out float forwardSpeed, out float starboardSpeed);
+            EvaluateSails(forwardSpeed);
+            ApplyForces(forward, starboard, forwardSpeed, starboardSpeed);
         }
 
-        private void ComputeApparentWind()
+        private void MeasureMotion(out Vector3 forward, out Vector3 starboard, out float forwardSpeed, out float starboardSpeed)
         {
+            forward = Vector3.ProjectOnPlane(transform.forward, Vector3.up).normalized;
+            starboard = Vector3.Cross(Vector3.up, forward);
+            Vector3 velocity = body.linearVelocity;
+            forwardSpeed = Vector3.Dot(velocity, forward);
+            starboardSpeed = Vector3.Dot(velocity, starboard);
+
+            boatSpeedOverGroundKnots =
+                new Vector2(velocity.x, velocity.z).magnitude / HullDynamics.KnotsToMetersPerSecond;
+            heelAngleDeg = Mathf.Asin(Mathf.Clamp(transform.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+            // The angle means nothing when the boat is barely moving.
+            leewayAngleDeg = forwardSpeed > 0.25f ? Mathf.Atan2(starboardSpeed, forwardSpeed) * Mathf.Rad2Deg : 0f;
+        }
+
+        private void EvaluateSails(float forwardSpeed)
+        {
+            sailState = default;
             if (weatherProvider == null) return;
             var weather = weatherProvider.ActiveSnapshot;
+            float heading = transform.eulerAngles.y;
             ApparentWind.Compute(
-                weather.windSpeedKnots, weather.windDirectionDeg, transform.eulerAngles.y, boatSpeedOverGroundKnots,
+                weather.windSpeedKnots, weather.windDirectionDeg, heading,
+                forwardSpeed / HullDynamics.KnotsToMetersPerSecond,
                 out apparentWindSpeedKnots, out apparentWindAngleDeg);
-        }
 
-        private void EvaluatePolarPerformance()
-        {
-            if (weatherProvider == null) return;
-            var weather = weatherProvider.ActiveSnapshot;
-            float trueWindAngleDeg = Mathf.DeltaAngle(transform.eulerAngles.y, weather.windDirectionDeg);
-            polarTargetSpeedKnots = polarTable != null
+            float trueWindAngleDeg = Mathf.DeltaAngle(heading, weather.windDirectionDeg);
+            float polarTargetSpeedKnots = polarTable != null
                 ? polarTable.EvaluateTargetSpeedKnots(weather.windSpeedKnots, trueWindAngleDeg)
                 : 0f;
 
             int reefLevel = riggingController != null ? riggingController.ReefLevel : 0;
             float mainsailHoist = riggingController != null ? riggingController.MainsailHoist : 1f;
             float headsailHoist = riggingController != null ? riggingController.HeadsailHoist : 1f;
-            float avgTrim = riggingController != null
-                ? (riggingController.MainsailTrim + riggingController.HeadsailTrim) * 0.5f
+            float headsailAreaRatio = SailAerodynamics.GetHeadsailAreaRatio(
+                riggingController != null ? riggingController.SetHeadsail : SailSelection.Genoa, apparentWindAngleDeg);
+
+            // Each sheet counts in proportion to the area it controls.
+            float mainArea = mainsailHoist * SailAerodynamics.GetReefAreaMultiplier(reefLevel) * SailAerodynamics.MainsailAreaRatio;
+            float headArea = headsailHoist * headsailAreaRatio;
+            float avgTrim = riggingController != null && mainArea + headArea > 0f
+                ? (riggingController.MainsailTrim * mainArea + riggingController.HeadsailTrim * headArea) / (mainArea + headArea)
                 : 0.5f;
 
             float jibeThreshold = polarTable?.SafetyLimits?.accidentalJibeTwsThresholdKnots ?? 22f;
@@ -80,20 +110,29 @@ namespace SailSim.Core
             float jibeMin = (jibeRange != null && jibeRange.Length >= 2) ? jibeRange[0] : 155f;
             float jibeMax = (jibeRange != null && jibeRange.Length >= 2) ? jibeRange[1] : 180f;
 
-            var aeroState = sailAerodynamics.Evaluate(
+            sailState = sailAerodynamics.Evaluate(
                 weather.windSpeedKnots, trueWindAngleDeg, polarTargetSpeedKnots,
                 apparentWindSpeedKnots, apparentWindAngleDeg, mainsailHoist, headsailHoist,
-                avgTrim, reefLevel, jibeThreshold, jibeMin, jibeMax);
-
-            boatSpeedOverGroundKnots = aeroState.estimatedSpeedKnots;
-            heelAngleDeg = aeroState.estimatedHeelDeg;
-            leewayAngleDeg = aeroState.estimatedLeewayDeg;
-            accidentalJibeRisk = aeroState.accidentalJibeRisk;
+                avgTrim, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
+            accidentalJibeRisk = sailState.accidentalJibeRisk;
         }
 
-        private void UpdateHydrodynamics(float deltaTime)
+        private void ApplyForces(Vector3 forward, Vector3 starboard, float forwardSpeed, float starboardSpeed)
         {
-            _ = deltaTime;
+            // Thrust comes from the polar speed, so a well-trimmed boat settles at its polar.
+            float thrust = HullDynamics.ThrustForSpeed(
+                sailState.estimatedSpeedKnots * HullDynamics.KnotsToMetersPerSecond);
+            body.AddForce(forward * (thrust + HullDynamics.SurgeDrag(forwardSpeed)));
+
+            // Wind over the starboard side (positive angle) pushes and heels the boat to port.
+            float windSide = Mathf.Sign(apparentWindAngleDeg);
+            body.AddForce(starboard * (
+                -windSide * sailState.sideForceNewtons + hull.LateralResistance(forwardSpeed, starboardSpeed)));
+            body.AddTorque(forward * (
+                windSide * sailState.heelingMomentNm + hull.RightingMoment(heelAngleDeg)));
+
+            float rudder = sailInput != null ? sailInput.RudderInput : 0f;
+            body.AddTorque(Vector3.up * HullDynamics.RudderMoment(rudder, forwardSpeed));
         }
     }
 }

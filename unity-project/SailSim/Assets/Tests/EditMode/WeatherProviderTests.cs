@@ -50,5 +50,32 @@ namespace SailSim.Tests.EditMode
             weatherProvider.SetManualOverride(true);
             Assert.IsTrue(weatherProvider.ActiveSnapshot.isManualOverride);
         }
+
+        [Test]
+        public void OpenMeteoParse_ReadsRealResponseShape()
+        {
+            const string wind = @"{""current"":{""time"":""2026-12-30T12:30"",""wind_speed_10m"":5.1,""wind_gusts_10m"":11.7,
+                ""wind_direction_10m"":279,""cloud_cover"":91,""precipitation"":0.5}}";
+            const string waves = @"{""current"":{""wave_height"":0.14,""wave_period"":3.40,""wave_direction"":107}}";
+            var weather = OpenMeteoSource.Parse(wind, waves, System.DateTime.UtcNow).current;
+            Assert.AreEqual(5.1f, weather.windSpeedKnots, 0.001f);
+            Assert.AreEqual(279f, weather.windDirectionDeg, 0.001f);
+            Assert.AreEqual(107f, weather.waveDirectionDeg, 0.001f);
+            Assert.AreEqual(0.91f, weather.cloudCoverNormalized, 0.001f);
+            Assert.AreEqual(2f, weather.precipitationMmPerHour, 0.001f);
+            Assert.AreEqual(12.5f, weather.localHourOfDay, 0.001f);
+        }
+
+        [Test]
+        public void OpenMeteoParse_WithoutWaves_UsesFlatWater()
+        {
+            const string wind = @"{""current"":{""time"":""2026-12-30T12:30"",""wind_speed_10m"":5,""wind_direction_10m"":90}}";
+            const string waves = @"{""current"":{""wave_height"":null,""wave_period"":null,""wave_direction"":null}}";
+            Assert.AreEqual(0f, OpenMeteoSource.Parse(wind, waves, System.DateTime.UtcNow).current.waveHeightMeters);
+        }
+
+        [Test]
+        public void OpenMeteoParse_WithoutWind_Throws() => Assert.Throws<System.FormatException>(
+            () => OpenMeteoSource.Parse(@"{""current"":{}}", @"{""current"":{}}", System.DateTime.UtcNow));
     }
 }
