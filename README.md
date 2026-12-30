@@ -52,6 +52,7 @@ Configure the following secrets under **Settings → Secrets and variables → A
 ## Data Sources
 
 - **Depths and coast:** Institut Cartogràfic i Geològic de Catalunya (ICGC), [bathymetry v2.1](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Bathymetry), CC BY 4.0, resampled to 5 m by `tools/import_bathymetry.py`.
+- **Lights and beacons:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, imported by `tools/import_seamarks.py`. `torredembarra_seamarks.json` is under the same licence, so changes to it must be shared under it too.
 - **Weather:** [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
 
 Not for navigation.

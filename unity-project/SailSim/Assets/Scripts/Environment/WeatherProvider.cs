@@ -53,7 +53,15 @@ namespace SailSim.Environment
         [SerializeField] private double latitude = 41.133;
         [SerializeField] private double longitude = 1.404;
 
-        private readonly IWeatherSource source = new OpenMeteoSource();
+        private string cachePath;
+
+        public IWeatherSource Source { get; set; } = new OpenMeteoSource();
+        /// <summary>Where the last download is kept for offline use.</summary>
+        public string CachePath
+        {
+            get => cachePath ??= Path.Combine(Application.persistentDataPath, "weather_cache.json");
+            set => cachePath = value;
+        }
 
         public MarineWeatherSnapshot ActiveSnapshot => activeSnapshot;
         public bool IsManual => useManualOverride;
@@ -61,7 +69,6 @@ namespace SailSim.Environment
         /// <summary>When the weather was downloaded, if Status is OfflineSaved.</summary>
         public string SavedAtUtc { get; private set; }
 
-        private static string CachePath => Path.Combine(Application.persistentDataPath, "weather_cache.json");
         private static string SamplePath =>
             Path.Combine(Application.streamingAssetsPath, "Weather", "open_meteo_marine_cache.json");
 
@@ -73,7 +80,7 @@ namespace SailSim.Environment
             useManualOverride = false;
             Status = WeatherStatus.Downloading;
             StopAllCoroutines();
-            StartCoroutine(source.Fetch(latitude, longitude, OnFetched, OnFetchFailed));
+            StartCoroutine(Source.Fetch(latitude, longitude, OnFetched, OnFetchFailed));
         }
 
         private void OnFetched(MarineWeatherCache weather)
@@ -84,7 +91,7 @@ namespace SailSim.Environment
             {
                 File.WriteAllText(CachePath, JsonConvert.SerializeObject(weather));
             }
-            catch (IOException e)
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Debug.LogWarning($"Could not save the weather for offline use: {e.Message}");
             }
@@ -93,17 +100,36 @@ namespace SailSim.Environment
         private void OnFetchFailed(string error)
         {
             Debug.LogWarning($"Live weather failed: {error}");
-            bool hasCache = File.Exists(CachePath);
-            string path = hasCache ? CachePath : SamplePath;
-            if (!File.Exists(path))
+            if (TryLoadFile(CachePath, out MarineWeatherCache saved))
+            {
+                activeSnapshot = saved.current;
+                SavedAtUtc = saved.fetchedAtUtc;
+                Status = WeatherStatus.OfflineSaved;
+            }
+            else if (TryLoadFile(SamplePath, out MarineWeatherCache sample))
+            {
+                activeSnapshot = sample.current;
+                Status = WeatherStatus.OfflineSample;
+            }
+            else
             {
                 Status = WeatherStatus.OfflineUnchanged;
-                return;
             }
-            string json = File.ReadAllText(path);
-            LoadFromCacheJson(json);
-            SavedAtUtc = hasCache ? JsonConvert.DeserializeObject<MarineWeatherCache>(json)?.fetchedAtUtc : null;
-            Status = hasCache ? WeatherStatus.OfflineSaved : WeatherStatus.OfflineSample;
+        }
+
+        /// <summary>A damaged file, for example after a power cut while saving, counts as missing.</summary>
+        private static bool TryLoadFile(string path, out MarineWeatherCache weather)
+        {
+            weather = null;
+            try
+            {
+                if (File.Exists(path)) weather = JsonConvert.DeserializeObject<MarineWeatherCache>(File.ReadAllText(path));
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+            {
+                Debug.LogWarning($"Could not read the weather in {path}: {e.Message}");
+            }
+            return weather != null;
         }
 
         public void SetManualOverride(bool enabled)

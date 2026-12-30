@@ -1,0 +1,107 @@
+{
+  "dataset_id": "port_de_torredembarra_seamarks",
+  "attribution": "© OpenStreetMap contributors",
+  "license": "Open Database License (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/1-0/",
+  "warning": "Not for navigation",
+  "coordinate_system": "unity_world_xz_meters",
+  "marks": [
+    {
+      "osm_node": 1566210795,
+      "name": "",
+      "type": "beacon_cardinal",
+      "cardinal": "east",
+      "position_xz": [
+        468.9,
+        515.1
+      ],
+      "light_colour": "white",
+      "light_height_meters": 9.0,
+      "light_range_miles": 3.0,
+      "light_sequence_seconds": [
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        7.6
+      ]
+    },
+    {
+      "osm_node": 1566211122,
+      "name": "Cabo Gros",
+      "type": "light_minor",
+      "cardinal": "",
+      "position_xz": [
+        166.9,
+        134.0
+      ],
+      "light_colour": "green",
+      "light_height_meters": 10.0,
+      "light_range_miles": 5.0,
+      "light_sequence_seconds": [
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        6.6
+      ]
+    },
+    {
+      "osm_node": 1566211246,
+      "name": "Torredembarra",
+      "type": "light_major",
+      "cardinal": "",
+      "position_xz": [
+        -382.7,
+        84.7
+      ],
+      "light_colour": "white",
+      "light_height_meters": 58.0,
+      "light_range_miles": 19.0,
+      "light_sequence_seconds": [
+        0.2,
+        4.8,
+        0.2,
+        4.8,
+        0.2,
+        4.8,
+        0.2,
+        4.8,
+        0.2,
+        9.8
+      ]
+    },
+    {
+      "osm_node": 1566211428,
+      "name": "Altafulla",
+      "type": "beacon_cardinal",
+      "cardinal": "south",
+      "position_xz": [
+        -2377.6,
+        -92.2
+      ],
+      "light_colour": "white",
+      "light_height_meters": 5.0,
+      "light_range_miles": 5.0,
+      "light_sequence_seconds": [
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        0.4,
+        0.6,
+        2.0,
+        7.0
+      ]
+    }
+  ]
+}

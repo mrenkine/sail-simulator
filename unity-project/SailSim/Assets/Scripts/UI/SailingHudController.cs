@@ -1,30 +1,230 @@
+using SailSim.Boat;
+using SailSim.Core;
+using SailSim.Environment;
+using SailSim.Input;
+using SailSim.World;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace SailSim.UI
 {
+    /// <summary>The instruments shown while sailing, laid out as in the concept image.</summary>
+    [RequireComponent(typeof(UIDocument))]
     public sealed class SailingHudController : MonoBehaviour
     {
-        [SerializeField] private GameObject navigationHudRoot;
-        [SerializeField] private GameObject harborLoadoutMenuRoot;
-        [SerializeField] private GameObject weatherOverridePanelRoot;
+        // Televisions can crop the edges, so keep a 5% margin.
+        private const float MarginX = 96f;
+        private const float MarginY = 54f;
+        private const float ShallowMarginMeters = 1f;
 
-        public void SetNavigationHudVisible(bool visible)
+        [SerializeField] private PhysicsEngine physicsEngine;
+        [SerializeField] private RiggingController rigging;
+        [SerializeField] private Grounding grounding;
+        [SerializeField] private Anchor anchor;
+        [SerializeField] private XboxSailInput sailInput;
+        [SerializeField] private WeatherProvider weatherProvider;
+        [SerializeField] private BathymetryLoader bathymetry;
+        [SerializeField] private Seamarks seamarks;
+
+        private VisualElement root;
+        private WindDial windDial;
+        private HeadingTape headingTape;
+        private Inclinometer inclinometer;
+        private ChartView chart;
+        private Texture2D chartTexture;
+        private Label apparentWind, trueWind, depthTitle, depth, speedTitle, speed, warnings;
+        private Label mainsail, headsail, engine, triggers;
+        private BarRow mainHoist, mainSheet, headHoist, headSheet, throttle;
+
+        private void Start()
         {
-            if (navigationHudRoot != null) navigationHudRoot.SetActive(visible);
+            root = GetComponent<UIDocument>().rootVisualElement;
+            root.pickingMode = PickingMode.Ignore;
+            BathymetryGridData grid = bathymetry.Dataset?.grid;
+            if (grid?.depthsMeters != null) chartTexture = ChartView.DrawChart(grid);
+
+            Place(windDial = new WindDial(), left: MarginX, top: MarginY);
+            VisualElement winds = Box(300f);
+            Place(winds, left: MarginX, top: MarginY + 262f);
+            winds.Add(apparentWind = Gauge.CreateLabel(21f, Gauge.Orange));
+            winds.Add(trueWind = Gauge.CreateLabel(21f, Gauge.Blue));
+
+            Place(headingTape = new HeadingTape(), left: 960f - 310f, top: MarginY);
+            warnings = Gauge.CreateLabel(32f, Gauge.Red);
+            warnings.style.width = 900f;
+            warnings.style.unityTextAlign = TextAnchor.MiddleCenter;
+            warnings.style.textShadow = new TextShadow { offset = new Vector2(0f, 2f), blurRadius = 4f, color = Color.black };
+            Place(warnings, left: 960f - 450f, top: MarginY + 112f);
+
+            Place(BuildSailPanel(), right: MarginX, top: MarginY);
+            Place(BuildNumber(out speedTitle, out speed), left: MarginX, bottom: MarginY);
+            Place(BuildNumber(out depthTitle, out depth), left: MarginX, bottom: MarginY + 110f);
+            Place(inclinometer = new Inclinometer(), left: 960f - 230f, bottom: MarginY);
+            Place(chart = new ChartView(chartTexture, grid, seamarks.Marks), right: MarginX, bottom: MarginY);
         }
 
-        public void ToggleHarborLoadoutMenu()
+        private void OnDestroy()
         {
-            if (harborLoadoutMenuRoot != null) harborLoadoutMenuRoot.SetActive(!harborLoadoutMenuRoot.activeSelf);
+            if (chartTexture != null) Destroy(chartTexture);
         }
 
-        public void ToggleWeatherOverridePanel()
+        private void LateUpdate()
         {
-            if (weatherOverridePanelRoot != null) weatherOverridePanelRoot.SetActive(!weatherOverridePanelRoot.activeSelf);
+            // The menu pauses the game and needs the space.
+            bool visible = Time.timeScale > 0f;
+            root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            if (visible) Refresh();
         }
 
-        public void UpdateTelemetry(float headingDeg, float speedOverGroundKnots, float speedThroughWaterKnots, float apparentWindAngleDeg, float heelAngleDeg, float depthMeters)
+        /// <summary>All the text on screen, for tests.</summary>
+        public string ReadText()
         {
+            Refresh();
+            var text = new System.Text.StringBuilder();
+            root.Query<Label>().ForEach(label => text.AppendLine(label.text));
+            return text.ToString();
+        }
+
+        private void Refresh()
+        {
+            float heading = physicsEngine.HeadingDeg;
+            MarineWeatherSnapshot weather = weatherProvider.ActiveSnapshot;
+            float trueAngle = Mathf.DeltaAngle(heading, weather.windDirectionDeg);
+
+            windDial.Set(heading, physicsEngine.ApparentWindAngleDeg, trueAngle);
+            apparentWind.text = Localization.Pick("Apparent", "Aparente") +
+                Wind(physicsEngine.ApparentWindSpeedKnots, physicsEngine.ApparentWindAngleDeg);
+            trueWind.text = Localization.Pick("True", "Real") + Wind(weather.windSpeedKnots, trueAngle);
+            headingTape.Set(heading);
+            inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, sailInput.RudderInput);
+            Vector3 position = physicsEngine.transform.position;
+            chart.Set(new Vector2(position.x, position.z), heading);
+
+            speedTitle.text = Localization.Pick("SPEED", "VELOCIDAD");
+            speed.text = Number(physicsEngine.BoatSpeedOverGroundKnots) + " kn";
+            depthTitle.text = Localization.Pick("DEPTH", "SONDA");
+            depth.text = Number(grounding.DepthMeters) + " m";
+            depth.style.color = grounding.IsAground ? Gauge.Red
+                : grounding.DepthMeters < grounding.DraftMeters + ShallowMarginMeters ? Gauge.Orange
+                : Gauge.Text;
+
+            RefreshSails();
+            warnings.text = Warnings(out bool danger);
+            warnings.style.color = danger ? Gauge.Red : Gauge.Text;
+        }
+
+        private void RefreshSails()
+        {
+            string hoisted = Localization.Pick("Hoisted", "Izado");
+            string eased = Localization.Pick("Eased", "Lascado");
+            bool sheets = !rigging.ThrottleSelected;
+            bool mainActive = sheets && rigging.ActiveSheetTarget == SailSelection.Mainsail;
+            bool headActive = sheets && rigging.ActiveSheetTarget == rigging.SetHeadsail;
+            int reefs = rigging.ReefLevel;
+
+            mainsail.text = Localization.SailName(SailSelection.Mainsail) + (reefs == 0 ? "" : "  ·  " +
+                Localization.Pick(reefs == 1 ? "1 reef" : $"{reefs} reefs", reefs == 1 ? "1 rizo" : $"{reefs} rizos"));
+            mainHoist.Set(hoisted, rigging.MainsailHoist, Percent(rigging.MainsailHoist), mainActive);
+            mainSheet.Set(eased, rigging.MainsailTrim, Percent(rigging.MainsailTrim), mainActive);
+            headsail.text = Localization.SailName(rigging.SetHeadsail);
+            headHoist.Set(hoisted, rigging.HeadsailHoist, Percent(rigging.HeadsailHoist), headActive);
+            headSheet.Set(eased, rigging.HeadsailTrim, Percent(rigging.HeadsailTrim), headActive);
+            engine.text = Localization.Pick("Engine", "Motor");
+            throttle.Set(Localization.Pick("Throttle", "Gas"), rigging.EngineThrottle,
+                rigging.EngineEngaged ? Percent(rigging.EngineThrottle) : Localization.Pick("off", "parado"),
+                rigging.ThrottleSelected);
+            triggers.text = "LT / RT:  " + (rigging.ThrottleSelected
+                ? Localization.Pick("Throttle", "Gas")
+                : Localization.SheetName(rigging.ActiveSheetTarget));
+        }
+
+        private string Warnings(out bool danger)
+        {
+            string text = "";
+            if (grounding.IsAground) text += Localization.Pick("AGROUND\n", "VARADO\n");
+            if (physicsEngine.AccidentalJibeRisk) text += Localization.Pick("GYBE RISK\n", "RIESGO DE TRASLUCHADA\n");
+            danger = text != "" || anchor.State is AnchorState.Dragging or AnchorState.Hanging;
+            return text + anchor.State switch
+            {
+                AnchorState.Holding => Localization.Pick("Anchor holding", "Fondeado"),
+                AnchorState.Dragging => Localization.Pick("ANCHOR DRAGGING", "GARREANDO"),
+                AnchorState.Hanging => Localization.Pick("Anchor off the bottom", "El ancla no toca fondo"),
+                _ => ""
+            };
+        }
+
+        private static string Wind(float knots, float angleDeg)
+        {
+            string side = angleDeg >= 0f ? Localization.Pick("stbd", "Er") : Localization.Pick("port", "Br");
+            float angle = Mathf.Abs(angleDeg);
+            return Localization.Format($"  {knots:0.0} kn  {angle:0}° {side}", $"  {knots:0.0} kn  {angle:0}° {side}");
+        }
+
+        private static string Number(float value) => Localization.Format($"{value:0.0}", $"{value:0.0}");
+
+        private static string Percent(float value) => Localization.Format($"{value:P0}", $"{value:P0}");
+
+        private VisualElement BuildSailPanel()
+        {
+            VisualElement panel = Box(360f);
+            void Title(out Label label)
+            {
+                label = Gauge.CreateLabel(23f, Gauge.Text);
+                label.style.unityFontStyleAndWeight = FontStyle.Bold;
+                label.style.marginBottom = 3f;
+                panel.Add(label);
+            }
+            BarRow Row()
+            {
+                var row = new BarRow();
+                panel.Add(row);
+                return row;
+            }
+
+            Title(out mainsail);
+            mainHoist = Row();
+            mainSheet = Row();
+            Title(out headsail);
+            headHoist = Row();
+            headSheet = Row();
+            Title(out engine);
+            throttle = Row();
+            triggers = Gauge.CreateLabel(20f, Gauge.Orange);
+            triggers.style.marginTop = 4f;
+            panel.Add(triggers);
+            return panel;
+        }
+
+        private static VisualElement BuildNumber(out Label title, out Label value)
+        {
+            VisualElement box = Box(210f);
+            box.Add(title = Gauge.CreateLabel(18f, Gauge.Muted));
+            box.Add(value = Gauge.CreateLabel(44f, Gauge.Text));
+            return box;
+        }
+
+        private static VisualElement Box(float width)
+        {
+            var box = new VisualElement();
+            IStyle s = box.style;
+            s.width = width;
+            s.backgroundColor = Gauge.Panel;
+            s.paddingLeft = s.paddingRight = 14f;
+            s.paddingTop = s.paddingBottom = 9f;
+            s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 12f;
+            s.borderLeftWidth = s.borderRightWidth = s.borderTopWidth = s.borderBottomWidth = 2f;
+            s.borderLeftColor = s.borderRightColor = s.borderTopColor = s.borderBottomColor = Gauge.Edge;
+            return box;
+        }
+
+        private void Place(VisualElement element, float? left = null, float? top = null, float? right = null, float? bottom = null)
+        {
+            element.style.position = Position.Absolute;
+            if (left is { } l) element.style.left = l;
+            if (top is { } t) element.style.top = t;
+            if (right is { } r) element.style.right = r;
+            if (bottom is { } b) element.style.bottom = b;
+            root.Add(element);
         }
     }
 }
