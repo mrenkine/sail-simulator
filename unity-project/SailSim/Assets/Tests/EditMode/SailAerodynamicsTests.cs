@@ -36,6 +36,19 @@ namespace SailSim.Tests.EditMode
         }
 
         [Test]
+        public void Heel_CloseHauledInAFreshBreeze_IsRealisticAndReefingReducesIt()
+        {
+            float full = CloseHauledHeel(0);
+            Assert.That(full, Is.InRange(14f, 25f));
+            Assert.Less(CloseHauledHeel(2), full * 0.8f);
+        }
+
+        private static float CloseHauledHeel(int reefs) => new SailAerodynamics().Evaluate(
+            trueWindSpeedKnots: 14.5f, trueWindAngleDeg: 45f, polarTargetSpeedKnots: 6f,
+            apparentWindSpeedKnots: 19f, apparentWindAngleDeg: 32f,
+            mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 0.05f, reefLevel: reefs).estimatedHeelDeg;
+
+        [Test]
         public void Gennaker_WorksDownwindButNotUpwind()
         {
             Assert.AreEqual(0f, SailAerodynamics.GetHeadsailAreaRatio(SailSelection.GennakerSpinnaker, 35f));

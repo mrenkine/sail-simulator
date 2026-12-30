@@ -24,6 +24,8 @@ namespace SailSim.Core
         private const float KnotsToMetersPerSecond = 0.514444f;
         public const float MainsailAreaRatio = 0.55f;
         public const float GenoaAreaRatio = 0.45f;
+        /// <summary>From the middle of the keel's side force up to the middle of the sails.</summary>
+        private const float HeelingArmMeters = 6.5f;
 
         private readonly float referenceSailAreaM2;
         private readonly float vesselMassKg;
@@ -33,7 +35,7 @@ namespace SailSim.Core
         public SailAerodynamics(
             float referenceSailAreaM2 = 62.0f,
             float vesselMassKg = 5500.0f,
-            float rightingMomentPerDegNm = 1850.0f,
+            float rightingMomentPerDegNm = HullDynamics.DefaultRightingMomentPerDegNm,
             float keelLateralAreaM2 = 5.8f)
         {
             this.referenceSailAreaM2 = Mathf.Max(1.0f, referenceSailAreaM2);
@@ -118,10 +120,10 @@ namespace SailSim.Core
 
             // Drag acts downwind: it slows the boat when the wind is ahead and pushes it when astern.
             float driveForce = dynamicPressure * (liftCoeff * Mathf.Sin(awaRad) - dragCoeff * Mathf.Cos(awaRad));
-            float sideForce = dynamicPressure * (liftCoeff * Mathf.Cos(awaRad) * 0.65f + dragCoeff * Mathf.Sin(awaRad) * 0.45f);
+            float sideForce = dynamicPressure * (liftCoeff * Mathf.Cos(awaRad) + dragCoeff * Mathf.Sin(awaRad));
 
             float reefArmScale = 1f - Mathf.Clamp(reefLevel, 0, 3) * 0.08f;
-            float heelingMoment = sideForce * 4.2f * reefArmScale;
+            float heelingMoment = sideForce * HeelingArmMeters * reefArmScale;
             float estimatedHeelDeg = Mathf.Clamp(heelingMoment / rightingMomentPerDegNm, -42f, 42f);
             float estimatedLeewayDeg = Mathf.Clamp(sideForce / (vesselMassKg * keelLateralAreaM2 * 0.25f), 0f, 18f);
 

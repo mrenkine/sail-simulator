@@ -43,35 +43,39 @@ namespace SailSim.UI
             startPosition = boat.position;
             startRotation = boat.rotation;
 
-            rows.Add(new Row(() => "Cast off from port", _ => CastOff()));
+            rows.Add(new Row(() => Localization.Pick("Cast off from port", "Soltar amarras"), _ => CastOff()));
             foreach (SailSelection sail in Enum.GetValues(typeof(SailSelection)))
             {
                 rows.Add(new Row(
-                    () => $"{Label(sail)}: {OnBoard(loadout.HasSail(sail))}",
+                    () => $"{Localization.SailName(sail)}: {OnBoard(loadout.HasSail(sail))}",
                     _ => loadout.SetSail(sail, !loadout.HasSail(sail))));
             }
-            rows.Add(new Row(() => $"Engine: {OnBoard(loadout.HasInboardEngine)}",
+            rows.Add(new Row(() => $"{Localization.Pick("Engine", "Motor")}: {OnBoard(loadout.HasInboardEngine)}",
                 _ => loadout.HasInboardEngine = !loadout.HasInboardEngine));
-            rows.Add(new Row(() => $"Anchor: {OnBoard(loadout.HasAnchor)}",
+            rows.Add(new Row(() => $"{Localization.Pick("Anchor", "Ancla")}: {OnBoard(loadout.HasAnchor)}",
                 _ => loadout.HasAnchor = !loadout.HasAnchor));
-            rows.Add(new Row(() => $"Reefs at start: {loadout.InitialReefLevel}",
+            rows.Add(new Row(() => $"{Localization.Pick("Reefs at start", "Rizos al zarpar")}: {loadout.InitialReefLevel}",
                 step => loadout.InitialReefLevel = (loadout.InitialReefLevel + step + 4) % 4));
-            rows.Add(new Row(() => $"Weather: {weatherProvider.Status}", _ =>
+            rows.Add(new Row(() => $"{Localization.Pick("Weather", "Meteo")}: {WeatherSource()}", _ =>
             {
                 if (weatherProvider.IsManual) weatherProvider.UseLiveWeather();
                 else weatherProvider.SetManualWeather(Weather);
             }));
-            rows.Add(new Row(() => $"Wind: {Weather.windSpeedKnots:0} kn", step => ChangeWeather(
+            rows.Add(new Row(() => $"{Localization.Pick("Wind", "Viento")}: {Weather.windSpeedKnots:0} kn", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                 {
                     w.windSpeedKnots = Mathf.Clamp(Mathf.Round(w.windSpeedKnots) + step * 2f, 0f, 60f);
                     w.gustSpeedKnots = Mathf.Max(w.gustSpeedKnots, w.windSpeedKnots);
                 })));
-            rows.Add(new Row(() => $"Wind from: {Weather.windDirectionDeg:000}°", step => ChangeWeather(
+            rows.Add(new Row(() => $"{Localization.Pick("Wind from", "Viento de")}: {Weather.windDirectionDeg:000}°", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                     w.waveDirectionDeg = w.windDirectionDeg = Mathf.Repeat(w.windDirectionDeg + step * 15f, 360f))));
-            rows.Add(new Row(() => $"Waves: {Weather.waveHeightMeters:0.0} m", step => ChangeWeather(
+            rows.Add(new Row(() => Localization.Format(
+                $"Waves: {Weather.waveHeightMeters:0.0} m", $"Olas: {Weather.waveHeightMeters:0.0} m"), step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) => w.waveHeightMeters = Mathf.Clamp(w.waveHeightMeters + step * 0.2f, 0f, 8f))));
+            // Named in both languages, so that it can be found from the wrong one.
+            rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
+                _ => Localization.Current = Localization.Current == Language.English ? Language.Spanish : Language.English));
         }
 
         private MarineWeatherSnapshot Weather => weatherProvider.ActiveSnapshot;
@@ -131,32 +135,76 @@ namespace SailSim.UI
             weatherProvider.SetManualWeather(weather);
         }
 
-        private static string OnBoard(bool value) => value ? "on board" : "ashore";
+        private static string OnBoard(bool value) =>
+            value ? Localization.Pick("on board", "a bordo") : Localization.Pick("ashore", "en tierra");
 
-        private static string Label(SailSelection sail) => sail switch
+        private string WeatherSource() => weatherProvider.Status switch
         {
-            SailSelection.GennakerSpinnaker => "Gennaker / spinnaker",
-            SailSelection.StormJib => "Storm jib",
-            _ => sail.ToString()
+            WeatherStatus.Downloading => Localization.Pick("downloading", "descargando"),
+            WeatherStatus.Live => Localization.Pick("live", "en directo"),
+            WeatherStatus.OfflineSaved => Localization.Pick("offline, saved ", "sin conexión, guardada ") + weatherProvider.SavedAtUtc,
+            WeatherStatus.OfflineSample => Localization.Pick("offline, sample", "sin conexión, de ejemplo"),
+            WeatherStatus.OfflineUnchanged => Localization.Pick("offline, unchanged", "sin conexión, sin cambios"),
+            _ => "manual"
         };
 
         private void OnGUI()
         {
             if (!IsOpen) return;
             style ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, richText = true };
-            style.fontSize = Mathf.Max(14, Screen.height / 36);
+            style.fontSize = Mathf.Max(14, Screen.height / 40);
 
-            var text = new System.Text.StringBuilder("<b>PORT AND WEATHER</b>\n\n");
+            var menu = new GUIContent(BuildMenuText());
+            var controls = new GUIContent(BuildControlsText());
+            Vector2 menuSize = style.CalcSize(menu);
+            Vector2 controlsSize = style.CalcSize(controls);
+            float gap = style.fontSize;
+            float height = Mathf.Max(menuSize.y, controlsSize.y);
+            float left = (Screen.width - menuSize.x - gap - controlsSize.x) / 2f;
+            float top = (Screen.height - height) / 2f;
+            GUI.Box(new Rect(left, top, menuSize.x, height), menu, style);
+            GUI.Box(new Rect(left + menuSize.x + gap, top, controlsSize.x, height), controls, style);
+        }
+
+        public string BuildMenuText()
+        {
+            var text = new System.Text.StringBuilder(Localization.Pick(
+                "<b>PORT AND WEATHER</b>\n\n", "<b>PUERTO Y METEO</b>\n\n"));
             for (int i = 0; i < rows.Count; i++)
                 text.Append(i == selected ? "<b>> " : "   ").Append(rows[i].Text()).Append(i == selected ? "</b>\n" : "\n");
-            text.Append("\nD-pad: choose and change   A: select");
-            if (HasSailed) text.Append("   Y: back to sailing");
-
-            text.Append("\n\nDepths: ICGC (CC BY 4.0). Weather: Open-Meteo (CC BY 4.0). Not for navigation.");
-
-            var content = new GUIContent(text.ToString());
-            Vector2 size = style.CalcSize(content);
-            GUI.Box(new Rect((Screen.width - size.x) / 2f, (Screen.height - size.y) / 2f, size.x, size.y), content, style);
+            text.Append(Localization.Pick(
+                "\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
+            if (HasSailed) text.Append(Localization.Pick("\nY: back to sailing", "\nY: seguir navegando"));
+            text.Append(Localization.Pick(
+                "\n\nDepths: ICGC (CC BY 4.0)\nWeather: Open-Meteo (CC BY 4.0)\nNot for navigation.\nVersion ",
+                "\n\nProfundidades: ICGC (CC BY 4.0)\nMeteo: Open-Meteo (CC BY 4.0)\nNo apto para la navegación real.\nVersión "));
+            return text.Append(Application.version).ToString();
         }
+
+        public static string BuildControlsText() => Localization.Pick(
+            "<b>CONTROLS</b>\n\n" +
+            "Left stick: helm\n" +
+            "Right stick: camera\n" +
+            "LT / RT: trim in / ease the sheet\n" +
+            "   or less / more throttle\n" +
+            "LB / RB: choose a sheet or the throttle\n" +
+            "D-pad up / down: hoist / lower the sail\n" +
+            "D-pad left / right: take in / shake out a reef\n" +
+            "A: start / stop the engine\n" +
+            "B: drop / weigh anchor\n" +
+            "X: camera zoom\n" +
+            "Y: port and weather menu",
+            "<b>CONTROLES</b>\n\n" +
+            "Stick izquierdo: timón\n" +
+            "Stick derecho: cámara\n" +
+            "LT / RT: cazar / lascar la escota\n" +
+            "   o menos / más gas\n" +
+            "LB / RB: elegir escota o gas\n" +
+            "Cruceta arriba / abajo: izar / arriar la vela\n" +
+            "Cruceta izq. / der.: tomar / largar un rizo\n" +
+            "A: arrancar / parar el motor\n" +
+            "B: fondear / levar el ancla\n" +
+            "X: zoom de la cámara\n" +
+            "Y: menú de puerto y meteo");
     }
 }

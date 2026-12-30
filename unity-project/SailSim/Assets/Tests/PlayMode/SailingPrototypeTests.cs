@@ -56,7 +56,7 @@ namespace SailSim.Tests.PlayMode
             yield return new WaitForSeconds(60f);
             Report("beam reach");
             Assert.That(boat.BoatSpeedOverGroundKnots, Is.InRange(3f, 9f));
-            Assert.That(boat.HeelAngleDeg, Is.InRange(1f, 35f), "Should heel to port, away from the wind.");
+            Assert.That(boat.HeelAngleDeg, Is.InRange(8f, 20f), "Should heel to port, away from the wind.");
             Assert.That(boat.LeewayAngleDeg, Is.InRange(-12f, -0.1f), "Should drift to port, away from the wind.");
             Assert.That(boat.transform.position.y, Is.InRange(-1.5f, 1.5f), "Should float.");
         }
@@ -71,6 +71,59 @@ namespace SailSim.Tests.PlayMode
             yield return new WaitForSeconds(3f);
             Report("after 3 s of starboard rudder, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
             Assert.That(Mathf.DeltaAngle(before, boat.HeadingDeg), Is.InRange(5f, 120f));
+        }
+
+        [UnityTest]
+        public IEnumerator Sails_SwingToLeewardWithTheSheetsAndDisappearWhenLowered()
+        {
+            var view = boat.GetComponentInChildren<SailRigView>();
+            var headsail = view.transform.Find("Headsail").GetComponent<Renderer>();
+            StartSailing();
+            yield return new WaitForSeconds(10f);
+            float before = view.BoomAngleDeg;
+            Assert.Greater(before, 10f, "Wind from starboard should push the boom to port.");
+            Assert.IsTrue(headsail.enabled);
+            rigging.AdjustActiveSheet(-0.4f);
+            yield return new WaitForSeconds(5f);
+            Assert.Less(view.BoomAngleDeg, before - 10f, "Sheeting in should bring the boom in.");
+
+            LowerSails();
+            yield return null;
+            yield return null;
+            Assert.IsFalse(headsail.enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator Anchor_HoldsTheBoatHeadToWindAndLetsGoWhenRaised()
+        {
+            var anchor = boat.GetComponent<Anchor>();
+            StartSailing();
+            LowerSails();
+            yield return new WaitForSeconds(5f);
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.East));
+            yield return new WaitForSeconds(1f);
+            Vector3 dropped = boat.transform.position;
+            float depth = boat.GetComponent<Grounding>().DepthMeters;
+            yield return new WaitForSeconds(300f);
+            Report($"at anchor in {depth:0.0} m, {Vector3.Distance(dropped, boat.transform.position):0} m from the drop");
+            Assert.AreEqual(AnchorState.Holding, anchor.State);
+            Assert.Less(boat.BoatSpeedOverGroundKnots, 0.5f);
+            Assert.Less(Vector3.Distance(dropped, boat.transform.position), depth * 5f + 12f);
+            Assert.Less(Mathf.Abs(boat.ApparentWindAngleDeg), 45f, "Should lie head to wind.");
+
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(60f);
+            Report("drifting after raising the anchor");
+            Assert.AreEqual(AnchorState.Raised, anchor.State);
+            Assert.Greater(boat.BoatSpeedOverGroundKnots, 0.2f, "Should drift downwind.");
+        }
+
+        private void LowerSails()
+        {
+            while (rigging.ActiveSheetTarget != SailSelection.Mainsail) rigging.CycleSheetTarget(1);
+            rigging.AdjustHalyard(-1f);
+            while (rigging.ActiveSheetTarget != rigging.SetHeadsail) rigging.CycleSheetTarget(1);
+            rigging.AdjustHalyard(-1f);
         }
 
         [UnityTest]
@@ -132,6 +185,31 @@ namespace SailSim.Tests.PlayMode
             Assert.IsFalse(rigging.HarborLoadout.HasMainsail);
             Assert.AreEqual(0f, rigging.MainsailHoist);
             Assert.IsFalse(rigging.EngineEngaged, "Confirming the menu must not also start the engine.");
+        }
+
+        [UnityTest]
+        public IEnumerator Menu_SwitchesLanguageWithTheController()
+        {
+            Language before = Localization.Current;
+            try
+            {
+                Localization.Current = Language.English;
+                var overlay = boat.GetComponent<TelemetryOverlay>();
+                StringAssert.Contains("Cast off", menu.BuildMenuText());
+                StringAssert.Contains("Heel", overlay.BuildText());
+
+                // The language is the last row, one step up from the first.
+                yield return Press(GamepadButton.DpadUp);
+                yield return Press(GamepadButton.South);
+                Assert.AreEqual(Language.Spanish, Localization.Current);
+                StringAssert.Contains("Soltar amarras", menu.BuildMenuText());
+                StringAssert.Contains("cazar / lascar", HarborMenu.BuildControlsText());
+                StringAssert.Contains("Escora", overlay.BuildText());
+            }
+            finally
+            {
+                Localization.Current = before;
+            }
         }
 
         [UnityTest]

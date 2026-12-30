@@ -26,6 +26,14 @@ namespace SailSim.Tests.EditMode
         }
 
         [Test]
+        public void Windage_BlowsTheBoatDownwind()
+        {
+            Assert.Less(HullDynamics.Windage(15f, 0f).y, 0f, "Wind ahead pushes back.");
+            Assert.Greater(HullDynamics.Windage(15f, 180f).y, 0f, "Wind astern pushes ahead.");
+            Assert.Less(HullDynamics.Windage(15f, 90f).x, 0f, "Wind from starboard pushes to port.");
+        }
+
+        [Test]
         public void RudderMoment_NeedsSpeedAndReversesAstern()
         {
             Assert.AreEqual(0f, HullDynamics.RudderMoment(1f, 0f));
