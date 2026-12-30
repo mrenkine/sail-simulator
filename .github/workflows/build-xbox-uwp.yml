@@ -49,9 +49,30 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Docker sometimes fails to start when the runner boots:
+      # https://github.com/actions/runner-images/issues/13729
+      - name: Make sure Docker is running
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          foreach ($attempt in 1..10) {
+            docker version *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Host "Docker is ready (attempt $attempt)."
+              exit 0
+            }
+            Write-Host "Docker is not ready, restarting it (attempt $attempt)."
+            Restart-Service docker -Force -ErrorAction Continue
+            Start-Sleep -Seconds 10
+          }
+          Get-Service docker
+          Write-Host '::error::Docker did not start. Re-run the job to get a different runner.'
+          exit 1
+
       # Exports a Visual Studio solution, not an installable package.
       - name: Export UWP solution from Unity
-        uses: game-ci/unity-builder@v4
+        uses: game-ci/unity-builder@v6
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
