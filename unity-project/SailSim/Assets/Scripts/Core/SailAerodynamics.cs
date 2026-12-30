@@ -100,7 +100,8 @@ namespace SailSim.Core
             float dragCoeff = 0.08f + 0.85f * Mathf.Pow(Mathf.Sin(awaRad * 0.5f), 2f);
             float dynamicPressure = 0.5f * AirDensityKgPerM3 * awSpeedMs * awSpeedMs * effectiveAreaM2;
 
-            float driveForce = dynamicPressure * (liftCoeff * Mathf.Sin(awaRad) + dragCoeff * Mathf.Cos(awaRad));
+            // Drag acts downwind: it slows the boat when the wind is ahead and pushes it when astern.
+            float driveForce = dynamicPressure * (liftCoeff * Mathf.Sin(awaRad) - dragCoeff * Mathf.Cos(awaRad));
             float sideForce = dynamicPressure * (liftCoeff * Mathf.Cos(awaRad) * 0.65f + dragCoeff * Mathf.Sin(awaRad) * 0.45f);
 
             float reefArmScale = 1f - Mathf.Clamp(reefLevel, 0, 3) * 0.08f;

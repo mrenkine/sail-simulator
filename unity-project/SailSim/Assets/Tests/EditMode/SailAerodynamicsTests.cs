@@ -1,0 +1,26 @@
+using NUnit.Framework;
+using SailSim.Core;
+
+namespace SailSim.Tests.EditMode
+{
+    public sealed class SailAerodynamicsTests
+    {
+        private static float DriveForce(float apparentWindAngleDeg)
+        {
+            return new SailAerodynamics().Evaluate(
+                trueWindSpeedKnots: 12f, trueWindAngleDeg: apparentWindAngleDeg, polarTargetSpeedKnots: 0f,
+                apparentWindSpeedKnots: 12f, apparentWindAngleDeg: apparentWindAngleDeg,
+                mainsailHoist: 1f, headsailHoist: 1f, averageSheetTrim: 0.1f, reefLevel: 0).driveForceNewtons;
+        }
+
+        [Test]
+        public void DriveForce_HeadToWind_PushesBackward() => Assert.Less(DriveForce(0f), 0f);
+
+        [Test]
+        public void DriveForce_DeadDownwind_PushesForward() => Assert.Greater(DriveForce(180f), 0f);
+
+        [TestCase(40f)]
+        [TestCase(-40f)]
+        public void DriveForce_CloseHauledAndTrimmed_PushesForward(float angle) => Assert.Greater(DriveForce(angle), 0f);
+    }
+}
