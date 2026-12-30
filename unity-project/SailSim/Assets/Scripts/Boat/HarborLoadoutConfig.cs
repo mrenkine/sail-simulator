@@ -1,0 +1,62 @@
+using System;
+using UnityEngine;
+
+namespace SailSim.Boat
+{
+    [Serializable]
+    public sealed class HarborLoadoutConfig
+    {
+        [Header("Sails")]
+        [SerializeField] private bool hasMainsail = true;
+        [SerializeField] private bool hasJib = true;
+        [SerializeField] private bool hasGenoa = true;
+        [SerializeField] private bool hasGennakerSpinnaker;
+        [SerializeField] private bool hasStormJib;
+
+        [Header("Systems & Ground Tackle")]
+        [SerializeField] private bool hasInboardEngine = true;
+        [SerializeField] private bool hasAnchor = true;
+
+        [Header("Initial Rigging State")]
+        [SerializeField, Range(0, 3)] private int initialReefLevel;
+        [SerializeField, Range(0f, 1f)] private float initialMainsailHoist = 1f;
+        [SerializeField, Range(0f, 1f)] private float initialHeadsailHoist = 1f;
+        [SerializeField, Range(0f, 1f)] private float initialMainsailTrim = 0.5f;
+        [SerializeField, Range(0f, 1f)] private float initialHeadsailTrim = 0.5f;
+
+        public bool HasMainsail => hasMainsail;
+        public bool HasJib => hasJib;
+        public bool HasGenoa => hasGenoa;
+        public bool HasGennakerSpinnaker => hasGennakerSpinnaker;
+        public bool HasStormJib => hasStormJib;
+        public bool HasInboardEngine => hasInboardEngine;
+        public bool HasAnchor => hasAnchor;
+
+        public int InitialReefLevel => Mathf.Clamp(initialReefLevel, 0, 3);
+        public float InitialMainsailHoist => Mathf.Clamp01(initialMainsailHoist);
+        public float InitialHeadsailHoist => Mathf.Clamp01(initialHeadsailHoist);
+        public float InitialMainsailTrim => Mathf.Clamp01(initialMainsailTrim);
+        public float InitialHeadsailTrim => Mathf.Clamp01(initialHeadsailTrim);
+
+        public bool HasSail(SailSelection sail)
+        {
+            return sail switch
+            {
+                SailSelection.Mainsail => hasMainsail,
+                SailSelection.Jib => hasJib,
+                SailSelection.Genoa => hasGenoa,
+                SailSelection.GennakerSpinnaker => hasGennakerSpinnaker,
+                SailSelection.StormJib => hasStormJib,
+                _ => false
+            };
+        }
+
+        public static bool IsHeadsail(SailSelection sail)
+        {
+            return sail is SailSelection.Jib
+                or SailSelection.Genoa
+                or SailSelection.GennakerSpinnaker
+                or SailSelection.StormJib;
+        }
+    }
+}

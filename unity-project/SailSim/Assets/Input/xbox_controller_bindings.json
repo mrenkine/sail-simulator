@@ -1,0 +1,10 @@
+{
+  "binding_profile_id": "xbox_controller_sailing_v1",
+  "version": "0.1.0",
+  "platform": "Xbox / UWP (Unity Input System)",
+  "deadzones": {
+    "left_stick_inner": 0.12,
+    "right_stick_inner": 0.15,
+    "trigger_threshold": 0.08
+  }
+}

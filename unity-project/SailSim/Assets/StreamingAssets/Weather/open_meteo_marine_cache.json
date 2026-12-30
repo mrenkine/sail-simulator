@@ -1,0 +1,36 @@
+{
+  "cache_id": "open_meteo_marine_torredembarra_sample",
+  "version": "0.1.0",
+  "provider": "open_meteo_marine",
+  "future_providers": [
+    "copernicus",
+    "noaa"
+  ],
+  "location": {
+    "name": "Port de Torredembarra",
+    "region": "Costa Daurada / Tarragona",
+    "latitude": 41.133,
+    "longitude": 1.404
+  },
+  "units": {
+    "wind_speed": "knots",
+    "direction": "degrees",
+    "wave_height": "meters",
+    "wave_period": "seconds",
+    "precipitation": "mm_per_hour"
+  },
+  "fetched_at_utc": "2026-12-29T21:00:00Z",
+  "ttl_seconds": 900,
+  "frozen_for_offline_testing": false,
+  "current": {
+    "wind_speed_knots": 14.5,
+    "gust_speed_knots": 19.2,
+    "wind_direction_deg": 45.0,
+    "wave_height_meters": 1.1,
+    "wave_period_seconds": 5.4,
+    "cloud_cover_normalized": 0.35,
+    "precipitation_mm_per_hour": 0.0,
+    "local_hour_of_day": 22.0,
+    "is_manual_override": false
+  }
+}

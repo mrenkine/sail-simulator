@@ -1,0 +1,65 @@
+name: Build and Test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test-editmode:
+    name: Run EditMode Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: unity-project/SailSim/Library
+          key: Library-test-${{ hashFiles('unity-project/SailSim/Assets/**', 'unity-project/SailSim/Packages/**', 'unity-project/SailSim/ProjectSettings/**') }}
+          restore-keys: |
+            Library-test-
+      - name: Run Unity EditMode tests
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity-project/SailSim
+          testMode: EditMode
+          artifactsPath: test-artifacts
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: editmode-test-results
+          path: test-artifacts
+
+  build-uwp:
+    name: Build Xbox UWP
+    needs: test-editmode
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Build Unity WSAPlayer (UWP)
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity-project/SailSim
+          buildTarget: WSAPlayer
+          buildsPath: build
+          buildName: SailSim
+      - name: Upload UWP build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: xbox-uwp-build
+          path: build/WSAPlayer/**

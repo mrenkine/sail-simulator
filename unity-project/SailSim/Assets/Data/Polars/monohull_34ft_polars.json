@@ -1,0 +1,144 @@
+{
+  "vessel_id": "monohull_34ft_mediterranean_cruiser",
+  "vessel_name_reference": "34ft Mediterranean Monohull Cruiser (Oceanis 34.1 class)",
+  "version": "0.1.0",
+  "units": {
+    "true_wind_speed": "knots",
+    "true_wind_angle": "degrees",
+    "boat_speed": "knots"
+  },
+  "dimensions": {
+    "length_overall_meters": 10.3,
+    "displacement_kg": 5500,
+    "draft_meters": 1.95,
+    "rig_type": "sloop_monohull"
+  },
+  "true_wind_speeds_knots": [
+    6,
+    10,
+    14,
+    20,
+    25
+  ],
+  "true_wind_angles_deg": [
+    0,
+    35,
+    45,
+    52,
+    60,
+    75,
+    90,
+    110,
+    120,
+    135,
+    150,
+    165,
+    180
+  ],
+  "boat_speed_knots_matrix": [
+    [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    [
+      0.0,
+      3.4,
+      4.9,
+      5.7,
+      5.9
+    ],
+    [
+      0.0,
+      4.6,
+      6.2,
+      7.0,
+      7.2
+    ],
+    [
+      0.0,
+      5.1,
+      6.7,
+      7.5,
+      7.7
+    ],
+    [
+      0.0,
+      5.5,
+      7.1,
+      7.9,
+      8.2
+    ],
+    [
+      0.0,
+      6.0,
+      7.7,
+      8.6,
+      9.0
+    ],
+    [
+      0.0,
+      6.3,
+      8.1,
+      9.1,
+      9.6
+    ],
+    [
+      0.0,
+      6.2,
+      8.0,
+      9.2,
+      9.9
+    ],
+    [
+      0.0,
+      5.9,
+      7.7,
+      9.0,
+      9.8
+    ],
+    [
+      0.0,
+      5.2,
+      7.0,
+      8.4,
+      9.4
+    ],
+    [
+      0.0,
+      4.3,
+      5.9,
+      7.3,
+      8.4
+    ],
+    [
+      0.0,
+      3.4,
+      4.8,
+      6.1,
+      7.1
+    ],
+    [
+      0.0,
+      2.8,
+      4.0,
+      5.2,
+      6.1
+    ]
+  ],
+  "safety_limits": {
+    "optimal_beat_angle_deg": 45,
+    "accidental_jibe_tws_threshold_knots": 18,
+    "accidental_jibe_twa_range_deg": [
+      155,
+      180
+    ],
+    "recommended_reef_thresholds_tws_knots": {
+      "reef_1": 16,
+      "reef_2": 22,
+      "reef_3": 28
+    }
+  }
+}
