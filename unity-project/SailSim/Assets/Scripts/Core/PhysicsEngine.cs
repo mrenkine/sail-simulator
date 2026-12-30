@@ -18,7 +18,7 @@ namespace SailSim.Core
         [Header("Vessel Aerodynamics")]
         [SerializeField] private float referenceSailAreaM2 = 62.0f;
         [SerializeField] private float vesselMassKg = 5500.0f;
-        [SerializeField] private float rightingMomentPerDegNm = 1850.0f;
+        [SerializeField] private float rightingMomentPerDegNm = HullDynamics.DefaultRightingMomentPerDegNm;
         [SerializeField] private float keelLateralAreaM2 = 5.8f;
 
         [Header("Vessel Telemetry")]
@@ -125,11 +125,16 @@ namespace SailSim.Core
             body.AddForce(forward * (thrust + HullDynamics.SurgeDrag(forwardSpeed)));
 
             // Wind over the starboard side (positive angle) pushes and heels the boat to port.
-            float windSide = Mathf.Sign(apparentWindAngleDeg);
+            float windSide = Mathf.Sign(apparentWindAngleDeg) * HullDynamics.HeeledSailFactor(heelAngleDeg);
             body.AddForce(starboard * (
                 -windSide * sailState.sideForceNewtons + hull.LateralResistance(forwardSpeed, starboardSpeed)));
             body.AddTorque(forward * (
                 windSide * sailState.heelingMomentNm + hull.RightingMoment(heelAngleDeg)));
+
+            // The polar speeds already include windage, so only add it as sail comes off.
+            Vector2 windage = HullDynamics.Windage(apparentWindSpeedKnots, apparentWindAngleDeg) *
+                              (1f - Mathf.Clamp01(sailState.effectiveSailAreaRatio));
+            body.AddForce(starboard * windage.x + forward * windage.y);
 
             float rudder = sailInput != null ? sailInput.RudderInput : 0f;
             body.AddTorque(Vector3.up * HullDynamics.RudderMoment(rudder, forwardSpeed));

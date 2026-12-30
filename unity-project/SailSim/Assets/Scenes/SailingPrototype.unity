@@ -615,96 +615,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1625481800}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1285391350
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1285391351}
-  - component: {fileID: 1285391353}
-  - component: {fileID: 1285391352}
-  m_Layer: 0
-  m_Name: Mainsail
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1285391351
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1285391350}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 7, z: -0.7}
-  m_LocalScale: {x: 0.04, y: 9.8, z: 3}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 2095748894}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!23 &1285391352
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1285391350}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: 761fe1f286a246c6b8e1135b5a98a657, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 1
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1285391353
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1285391350}
-  m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
 --- !u!1 &1467193431
 GameObject:
   m_ObjectHideFlags: 0
@@ -815,6 +725,7 @@ GameObject:
   - component: {fileID: 1625481801}
   - component: {fileID: 1625481810}
   - component: {fileID: 1625481811}
+  - component: {fileID: 1625481812}
   m_Layer: 0
   m_Name: Boat
   m_TagString: Untagged
@@ -857,6 +768,7 @@ MonoBehaviour:
   physicsEngine: {fileID: 1625481802}
   rigging: {fileID: 1625481807}
   grounding: {fileID: 1625481811}
+  anchor: {fileID: 1625481812}
 --- !u!114 &1625481802
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -875,7 +787,7 @@ MonoBehaviour:
   polarJsonAsset: {fileID: 4900000, guid: ad61faf1ac9da734ab7bd88cb9841ebe, type: 3}
   referenceSailAreaM2: 62
   vesselMassKg: 5500
-  rightingMomentPerDegNm: 1850
+  rightingMomentPerDegNm: 1150
   keelLateralAreaM2: 5.8
   boatSpeedOverGroundKnots: 0
   apparentWindSpeedKnots: 0
@@ -1081,6 +993,25 @@ MonoBehaviour:
   bathymetry: {fileID: 229536596}
   draftMeters: 1.95
   bottomDragPerSecond: 4
+--- !u!114 &1625481812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625481799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35f1b6a6021ef1307804e43e4e9ea795, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.Boat.Anchor
+  rigging: {fileID: 1625481807}
+  grounding: {fileID: 1625481811}
+  bowOffsetMeters: 4.9
+  chainOnBoardMeters: 60
+  maxHoldingNewtons: 9000
+  stiffnessNewtonsPerMeter: 1000
+  dampingNewtonsPerMeterPerSecond: 2000
 --- !u!1 &1735786310
 GameObject:
   m_ObjectHideFlags: 0
@@ -1696,6 +1627,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2095748894}
+  - component: {fileID: 2095748895}
   m_Layer: 0
   m_Name: Placeholder model
   m_TagString: Untagged
@@ -1721,9 +1653,25 @@ Transform:
   - {fileID: 2010195817}
   - {fileID: 1066823700}
   - {fileID: 1093456145}
-  - {fileID: 1285391351}
   m_Father: {fileID: 1625481800}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2095748895
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2095748893}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f14f9db65ae03379cba2ce60cc6d7588, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.Boat.SailRigView
+  rigging: {fileID: 1625481807}
+  physicsEngine: {fileID: 1625481802}
+  boom: {fileID: 1093456145}
+  sailMaterial: {fileID: 2100000, guid: 761fe1f286a246c6b8e1135b5a98a657, type: 2}
+  swingDegPerSecond: 90
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

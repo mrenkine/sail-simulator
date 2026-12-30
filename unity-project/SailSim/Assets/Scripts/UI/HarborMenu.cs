@@ -153,6 +153,7 @@ namespace SailSim.UI
             if (HasSailed) text.Append("   Y: back to sailing");
 
             text.Append("\n\nDepths: ICGC (CC BY 4.0). Weather: Open-Meteo (CC BY 4.0). Not for navigation.");
+            text.Append($"\nVersion {Application.version}");
 
             var content = new GUIContent(text.ToString());
             Vector2 size = style.CalcSize(content);

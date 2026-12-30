@@ -11,6 +11,8 @@ namespace SailSim.UI
         [SerializeField] private RiggingController rigging;
         [SerializeField] private Grounding grounding;
 
+        [SerializeField] private Anchor anchor;
+
         private GUIStyle style;
 
         private void OnGUI()
@@ -27,6 +29,7 @@ namespace SailSim.UI
                 $"Triggers: {(rigging.ThrottleSelected ? "Throttle" : rigging.ActiveSheetTarget)}   Main {rigging.MainsailTrim:P0}   Head {rigging.HeadsailTrim:P0} eased\n" +
                 $"Hoist: Main {rigging.MainsailHoist:P0}   {rigging.SetHeadsail} {rigging.HeadsailHoist:P0}   Reefs {rigging.ReefLevel}\n" +
                 $"Engine {(rigging.EngineEngaged ? $"{rigging.EngineThrottle:P0}" : "off")}" +
+                (anchor != null && anchor.State != AnchorState.Raised ? $"   Anchor {anchor.State.ToString().ToLowerInvariant()}" : "") +
                 (physicsEngine.AccidentalJibeRisk ? "   GYBE RISK" : "");
             Vector2 size = style.CalcSize(new GUIContent(text));
             // Consoles can crop the screen edges, so keep a 5% margin.
