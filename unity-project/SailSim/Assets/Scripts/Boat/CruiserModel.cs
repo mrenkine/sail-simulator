@@ -371,8 +371,9 @@ namespace SailSim.Boat
             foreach (float side in new[] { -1f, 1f })
             {
                 var wing = new Vector3(side * 0.24f, -0.74f, 0.1f);
-                mesh.Quad(neck, point, heel, wing);
-                mesh.Quad(neck, wing, heel, point);
+                Vector3 middle = Vector3.Lerp(point, heel, 0.5f);
+                mesh.Quad(point, wing, heel, middle);
+                mesh.Quad(point, middle, heel, wing);
                 mesh.Tube(wing, point, 0.02f);
                 mesh.Tube(wing, heel, 0.02f);
             }
