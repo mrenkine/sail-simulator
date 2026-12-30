@@ -25,9 +25,9 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 | :--- | :--- |
 | **Left Stick** | Rudder / helm (port / starboard) |
 | **Right Stick** | Third-person orbital camera |
-| **LT / RT** | Trim / ease active sheet, or less / more throttle |
+| **LT / RT** | Trim / ease active sheet, or less / more throttle. Trimming stops amidships; pressing LT again backs the sail to windward |
 | **LB / RB** | Cycle active control (sails on board, and throttle while the engine runs) |
-| **D-Pad (Up / Down)** | Raise / lower halyards |
+| **D-Pad (Up / Down)** | Raise / lower halyards, or unroll / furl the genoa |
 | **D-Pad (Left / Right)** | Reef in / out |
 | **A / B / X / Y** | Engine, anchor, camera/zoom, weather/port menu |
 

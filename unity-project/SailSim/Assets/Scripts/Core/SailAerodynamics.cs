@@ -83,12 +83,14 @@ namespace SailSim.Core
                    Mathf.Clamp01(headsailHoist) * headsailAreaRatio;
         }
 
+        public static float OptimalTrim(float apparentWindAngleDeg) =>
+            Mathf.Clamp01((Mathf.Abs(apparentWindAngleDeg) - 25f) / 135f);
+
         public static float ComputeTrimEfficiency(float apparentWindAngleDeg, float sheetTrim)
         {
             float awa = Mathf.Abs(apparentWindAngleDeg);
             if (awa < 20f) return 0f;
-            float optimalTrim = Mathf.Clamp01((awa - 25f) / 135f);
-            float trimError = Mathf.Abs(Mathf.Clamp01(sheetTrim) - optimalTrim);
+            float trimError = Mathf.Abs(Mathf.Clamp01(sheetTrim) - OptimalTrim(awa));
             return Mathf.Clamp01(1f - trimError * 1.15f);
         }
 
@@ -100,7 +102,7 @@ namespace SailSim.Core
             float apparentWindAngleDeg,
             float mainsailHoist,
             float headsailHoist,
-            float averageSheetTrim,
+            float trimEfficiency,
             int reefLevel,
             float jibeTwsThresholdKnots = 22f,
             float jibeMinAngleDeg = 155f,
@@ -109,7 +111,6 @@ namespace SailSim.Core
         {
             float areaRatio = ComputeEffectiveSailAreaRatio(
                 mainsailHoist, headsailHoist, reefLevel, headsailAreaRatio);
-            float trimEfficiency = ComputeTrimEfficiency(apparentWindAngleDeg, averageSheetTrim);
             float effectiveAreaM2 = referenceSailAreaM2 * areaRatio;
             float awaRad = Mathf.Abs(apparentWindAngleDeg) * Mathf.Deg2Rad;
             float awSpeedMs = Mathf.Max(0f, apparentWindSpeedKnots) * KnotsToMetersPerSecond;

@@ -34,6 +34,18 @@ namespace SailSim.Core
         private HullDynamics hull;
         private Rigidbody body;
         private SailAerodynamicState sailState;
+        private Vector2 backedMain;
+        private Vector2 backedHead;
+
+        // Distance ahead of the keel at which a backed sail pushes.
+        private const float HeadsailLeverMeters = 3f;
+        private const float MainsailLeverMeters = -1.5f;
+        private const float SailHeightMeters = 6.5f;
+
+        public SailTrimState Mainsail { get; private set; }
+        public SailTrimState Headsail { get; private set; }
+        /// <summary>The side the sails are blown to: 1 is port and -1 is starboard.</summary>
+        public int LeewardSide { get; private set; }
 
         public float HeadingDeg => transform.eulerAngles.y;
         public float BoatSpeedOverGroundKnots => boatSpeedOverGroundKnots;
@@ -98,12 +110,20 @@ namespace SailSim.Core
             float headsailAreaRatio = SailAerodynamics.GetHeadsailAreaRatio(
                 riggingController != null ? riggingController.SetHeadsail : SailSelection.Genoa, apparentWindAngleDeg);
 
-            // Each sheet counts in proportion to the area it controls.
+            UpdateTrim();
             float mainArea = mainsailHoist * SailAerodynamics.GetReefAreaMultiplier(reefLevel) * SailAerodynamics.MainsailAreaRatio;
             float headArea = headsailHoist * headsailAreaRatio;
-            float avgTrim = riggingController != null && mainArea + headArea > 0f
-                ? (riggingController.MainsailTrim * mainArea + riggingController.HeadsailTrim * headArea) / (mainArea + headArea)
-                : 0.5f;
+            backedMain = BackedForce(Mainsail, mainArea, riggingController != null ? riggingController.MainsailTrim : 0f);
+            backedHead = BackedForce(Headsail, headArea, riggingController != null ? riggingController.HeadsailTrim : 0f);
+
+            // Only the area that the wind fills drives the boat, and each sheet counts in proportion to its sail.
+            mainsailHoist *= Mainsail.Drive;
+            headsailHoist *= Headsail.Drive;
+            mainArea *= Mainsail.Drive;
+            headArea *= Headsail.Drive;
+            float efficiency = riggingController != null && mainArea + headArea > 0f
+                ? (Efficiency(riggingController.MainsailTrim) * mainArea + Efficiency(riggingController.HeadsailTrim) * headArea) / (mainArea + headArea)
+                : 0f;
 
             float jibeThreshold = polarTable?.SafetyLimits?.accidentalJibeTwsThresholdKnots ?? 22f;
             var jibeRange = polarTable?.SafetyLimits?.accidentalJibeTwaRangeDeg;
@@ -113,9 +133,32 @@ namespace SailSim.Core
             sailState = sailAerodynamics.Evaluate(
                 weather.windSpeedKnots, trueWindAngleDeg, polarTargetSpeedKnots,
                 apparentWindSpeedKnots, apparentWindAngleDeg, mainsailHoist, headsailHoist,
-                avgTrim, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
+                efficiency, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
             accidentalJibeRisk = sailState.accidentalJibeRisk;
         }
+
+        private float Efficiency(float trim) => SailAerodynamics.ComputeTrimEfficiency(apparentWindAngleDeg, trim);
+
+        private void UpdateTrim()
+        {
+            int side = SailTrim.LeewardSide(LeewardSide, apparentWindAngleDeg);
+            if (riggingController == null)
+            {
+                LeewardSide = side;
+                Mainsail = Headsail = SailTrim.Evaluate(0.5f, false, apparentWindAngleDeg, side);
+                return;
+            }
+            // Once the wind crosses the boat, a sail held to windward is on its normal side.
+            if (LeewardSide != 0 && side != LeewardSide) riggingController.ReleaseBackedSails();
+            LeewardSide = side;
+            Mainsail = SailTrim.Evaluate(riggingController.MainsailTrim, riggingController.MainsailBacked, apparentWindAngleDeg, side);
+            Headsail = SailTrim.Evaluate(riggingController.HeadsailTrim, riggingController.HeadsailBacked, apparentWindAngleDeg, side);
+        }
+
+        private Vector2 BackedForce(SailTrimState sail, float areaRatio, float trim) => sail.Backed
+            ? SailTrim.BackedForce(
+                areaRatio * (1f - sail.Drive) * referenceSailAreaM2, trim, apparentWindSpeedKnots, apparentWindAngleDeg, LeewardSide)
+            : Vector2.zero;
 
         private void ApplyForces(Vector3 forward, Vector3 starboard, float forwardSpeed, float starboardSpeed)
         {
@@ -135,6 +178,11 @@ namespace SailSim.Core
             Vector2 windage = HullDynamics.Windage(apparentWindSpeedKnots, apparentWindAngleDeg) *
                               (1f - Mathf.Clamp01(sailState.effectiveSailAreaRatio));
             body.AddForce(starboard * windage.x + forward * windage.y);
+
+            Vector2 backed = backedMain + backedHead;
+            body.AddForce(starboard * backed.x + forward * backed.y);
+            body.AddTorque(forward * (-backed.x * SailHeightMeters * HullDynamics.HeeledSailFactor(heelAngleDeg)));
+            body.AddTorque(Vector3.up * (backedHead.x * HeadsailLeverMeters + backedMain.x * MainsailLeverMeters));
 
             float rudder = sailInput != null ? sailInput.RudderInput : 0f;
             body.AddTorque(Vector3.up * HullDynamics.RudderMoment(rudder, forwardSpeed));

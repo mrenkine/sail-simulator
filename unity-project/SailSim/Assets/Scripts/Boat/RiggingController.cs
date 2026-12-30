@@ -32,8 +32,9 @@ namespace SailSim.Boat
         [SerializeField] private SailSelection setHeadsail = SailSelection.Genoa;
         [SerializeField, Range(0f, 1f)] private float mainsailHoist = 1f;
         [SerializeField, Range(0f, 1f)] private float headsailHoist = 1f;
-        [SerializeField, Range(0f, 1f)] private float mainsailTrim = 0.5f;
-        [SerializeField, Range(0f, 1f)] private float headsailTrim = 0.5f;
+        [Tooltip("0 is sheeted in and 1 is fully eased. Negative holds the sail out on the windward side.")]
+        [SerializeField, Range(-1f, 1f)] private float mainsailTrim = 0.5f;
+        [SerializeField, Range(-1f, 1f)] private float headsailTrim = 0.5f;
         [SerializeField, Range(0, 3)] private int reefLevel;
         [SerializeField] private bool engineEngaged;
         [Tooltip("-1 is full astern, 1 is full ahead.")]
@@ -45,8 +46,17 @@ namespace SailSim.Boat
         public SailSelection SetHeadsail => setHeadsail;
         public float MainsailHoist => mainsailHoist;
         public float HeadsailHoist => headsailHoist;
-        public float MainsailTrim => mainsailTrim;
-        public float HeadsailTrim => headsailTrim;
+        /// <summary>How far the sail is out from the centre, on either side.</summary>
+        public float MainsailTrim => Mathf.Abs(mainsailTrim);
+        public float HeadsailTrim => Mathf.Abs(headsailTrim);
+        /// <summary>True when the sail is held out on the windward side.</summary>
+        public bool MainsailBacked => mainsailTrim < 0f;
+        public bool HeadsailBacked => headsailTrim < 0f;
+        /// <summary>The active sheet from -1, fully to windward, to 1, fully eased to leeward.</summary>
+        public float ActiveSheetPosition =>
+            HarborLoadoutConfig.IsHeadsail(activeSheetTarget) ? headsailTrim : mainsailTrim;
+        /// <summary>Only the genoa rolls up around its stay. The other sails go up and down on a halyard.</summary>
+        public static bool IsFurling(SailSelection sail) => sail == SailSelection.Genoa;
         public int ReefLevel => reefLevel;
         public bool EngineEngaged => engineEngaged;
         public float EngineThrottle => engineThrottle;
@@ -102,14 +112,21 @@ namespace SailSim.Boat
             if (HarborLoadoutConfig.IsHeadsail(activeSheetTarget))
             {
                 if (activeSheetTarget != setHeadsail) return;
-                headsailTrim = Mathf.Clamp01(headsailTrim + delta);
+                headsailTrim = Mathf.Clamp(headsailTrim + delta, -1f, 1f);
             }
             else
             {
-                mainsailTrim = Mathf.Clamp01(mainsailTrim + delta);
+                mainsailTrim = Mathf.Clamp(mainsailTrim + delta, -1f, 1f);
             }
         }
 
+        public void ReleaseBackedSails()
+        {
+            mainsailTrim = Mathf.Abs(mainsailTrim);
+            headsailTrim = Mathf.Abs(headsailTrim);
+        }
+
+        /// <summary>Hoists or lowers the active sail, or unrolls or furls the genoa.</summary>
         public void AdjustHalyard(float delta)
         {
             if (ThrottleSelected) return;

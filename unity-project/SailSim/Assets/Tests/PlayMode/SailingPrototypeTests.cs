@@ -3,6 +3,7 @@ using System.Linq;
 using NUnit.Framework;
 using SailSim.Boat;
 using SailSim.Core;
+using SailSim.Sound;
 using SailSim.UI;
 using SailSim.World;
 using UnityEngine;
@@ -93,6 +94,88 @@ namespace SailSim.Tests.PlayMode
             yield return null;
             yield return null;
             Assert.IsFalse(headsail.enabled);
+        }
+
+        [UnityTest]
+        public IEnumerator Sheet_StopsAmidshipsThenBacksTheSailToWindward()
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            rigging.AdjustActiveSheet(-0.45f);
+            var haul = new GamepadState { leftTrigger = 1f };
+            InputSystem.QueueStateEvent(pad, haul);
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(0f, rigging.MainsailTrim, "Should stop amidships.");
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(0.2f);
+            InputSystem.QueueStateEvent(pad, haul);
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsTrue(rigging.MainsailBacked);
+            Assert.Less(boat.Mainsail.AngleDeg, -20f, "Should be out to starboard, against the wind.");
+        }
+
+        [UnityTest]
+        public IEnumerator BackedGenoa_TurnsTheBowAwayFromTheWind()
+        {
+            StartSailing();
+            LowerSails();
+            rigging.AdjustHalyard(1f);
+            rigging.AdjustActiveSheet(-1f);
+            float before = boat.HeadingDeg;
+            yield return new WaitForSeconds(15f);
+            Report("genoa backed, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
+            Assert.Less(Mathf.DeltaAngle(before, boat.HeadingDeg), -10f, "Wind from starboard should push the bow to port.");
+        }
+
+        [UnityTest]
+        public IEnumerator Tacking_TakesTheSailsToTheOtherSide()
+        {
+            var view = boat.GetComponentInChildren<SailRigView>();
+            StartSailing();
+            yield return new WaitForSeconds(5f);
+            Assert.Greater(view.BoomAngleDeg, 5f);
+            Assert.Greater(view.HeadsailAngleDeg, 5f);
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.identity;
+            yield return new WaitForSeconds(5f);
+            Assert.Less(view.BoomAngleDeg, -5f);
+            Assert.Less(view.HeadsailAngleDeg, -5f);
+        }
+
+        [UnityTest]
+        public IEnumerator Sounds_FollowTheWindAndTheSails()
+        {
+            var sounds = boat.GetComponentInChildren<SailingSounds>();
+            Assert.AreEqual(0f, sounds.WindVolume);
+            StartSailing();
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(1f);
+            Assert.Greater(sounds.WindVolume, 0.1f);
+            Assert.Less(sounds.FloggingVolume, 0.01f, "Full sails are quiet.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSeconds(0.4f);
+            Assert.Greater(sounds.RopeVolume, 0.1f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(0.4f);
+            Assert.Greater(sounds.WinchVolume, 0.1f);
+
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            rigging.AdjustActiveSheet(1f);
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, 220f, 0f);
+            yield return new WaitForSeconds(1f);
+            Assert.Greater(sounds.FloggingVolume, 0.1f, "An eased sail flogs close to the wind.");
+        }
+
+        [UnityTest]
+        public IEnumerator Masthead_VanePointsIntoTheWindAndTheCupsTurn()
+        {
+            var masthead = boat.GetComponentInChildren<MastheadInstruments>();
+            StartSailing();
+            yield return new WaitForSeconds(20f);
+            Assert.AreEqual(0f, Mathf.DeltaAngle(masthead.VaneAngleDeg, boat.ApparentWindAngleDeg), 5f);
+            float before = masthead.CupsAngleDeg;
+            yield return null;
+            Assert.AreNotEqual(before, masthead.CupsAngleDeg);
         }
 
         [UnityTest]
@@ -208,6 +291,9 @@ namespace SailSim.Tests.PlayMode
                 StringAssert.Contains("cazar / lascar", HarborMenu.BuildControlsText());
                 StringAssert.Contains("Escora", hud.ReadText());
                 StringAssert.Contains("Escota de mayor", hud.ReadText());
+                StringAssert.Contains("Driza", hud.ReadText());
+                StringAssert.Contains("Enrollador", hud.ReadText());
+                StringAssert.Contains("Catavientos", hud.ReadText());
             }
             finally
             {
