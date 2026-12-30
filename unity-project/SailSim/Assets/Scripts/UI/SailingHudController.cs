@@ -176,6 +176,10 @@ namespace SailSim.UI
             {
                 AnchorState.Holding => Localization.Pick("Anchor holding", "Fondeado"),
                 AnchorState.Dragging => Localization.Pick("ANCHOR DRAGGING", "GARREANDO"),
+                AnchorState.Lowering => Localization.Format(
+                    $"Lowering anchor: {anchor.LoweredMeters:0} m", $"Fondeando: {anchor.LoweredMeters:0} m"),
+                AnchorState.Weighing => Localization.Format(
+                    $"Weighing anchor: {anchor.LoweredMeters:0} m", $"Levando el ancla: {anchor.LoweredMeters:0} m"),
                 AnchorState.Hanging => Localization.Pick("Anchor off the bottom", "El ancla no toca fondo"),
                 _ => ""
             };

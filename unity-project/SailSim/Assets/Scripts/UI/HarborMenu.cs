@@ -210,7 +210,7 @@ namespace SailSim.UI
             "Left stick: helm\n" +
             "Right stick: camera\n" +
             "LT / RT: trim in / ease the sheet\n" +
-            "   LT again when amidships: back the sail\n" +
+            "   keep LT held: push the sail to windward\n" +
             "   or less / more throttle\n" +
             "LB / RB: choose a sheet or the throttle\n" +
             "D-pad up / down: hoist / lower, or unroll / furl\n" +
@@ -223,7 +223,7 @@ namespace SailSim.UI
             "Stick izquierdo: timón\n" +
             "Stick derecho: cámara\n" +
             "LT / RT: cazar / lascar la escota\n" +
-            "   LT otra vez al centro: acuartelar\n" +
+            "   mantener LT: acuartelar a barlovento\n" +
             "   o menos / más gas\n" +
             "LB / RB: elegir escota o gas\n" +
             "Cruceta arriba / abajo: izar / arriar la driza,\n" +

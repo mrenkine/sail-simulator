@@ -840,6 +840,8 @@ MonoBehaviour:
   rigging: {fileID: 1625481807}
   engine: {fileID: 1625481805}
   sheetSpeedPerSecond: 0.4
+  easeSpeedPerSecond: 0.8
+  centrePauseSeconds: 0.35
   halyardSpeedPerSecond: 0.25
   throttleSpeedPerSecond: 0.5
 --- !u!114 &1625481805
@@ -1577,7 +1579,6 @@ MonoBehaviour:
   boom: {fileID: 1093456145}
   sailMaterial: {fileID: 2100000, guid: 761fe1f286a246c6b8e1135b5a98a657, type: 2}
   telltaleMaterial: {fileID: 2100000, guid: ad7a816df8162e861a96049500568cad, type: 2}
-  swingDegPerSecond: 90
 --- !u!114 &2095748896
 MonoBehaviour:
   m_ObjectHideFlags: 0

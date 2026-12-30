@@ -30,7 +30,6 @@ namespace SailSim.Boat
         [SerializeField] private Transform boom;
         [SerializeField] private Material sailMaterial;
         [SerializeField] private Material telltaleMaterial;
-        [SerializeField] private float swingDegPerSecond = 90f;
 
         private sealed class Sail
         {
@@ -120,7 +119,8 @@ namespace SailSim.Boat
 
         private void Follow(Sail sail, SailTrimState trim)
         {
-            sail.AngleDeg = Mathf.MoveTowards(sail.AngleDeg, trim.AngleDeg, swingDegPerSecond * Time.deltaTime);
+            // Smooths the steps of the physics.
+            sail.AngleDeg = Mathf.Lerp(sail.AngleDeg, trim.AngleDeg, 1f - Mathf.Exp(-25f * Time.deltaTime));
             sail.Fill = Mathf.MoveTowards(sail.Fill, trim.Fill, 2.5f * Time.deltaTime);
             // The wind always pushes the belly to leeward, also when the sail is held to windward.
             sail.BellySide = Mathf.MoveTowards(sail.BellySide, physicsEngine.LeewardSide, 4f * Time.deltaTime);

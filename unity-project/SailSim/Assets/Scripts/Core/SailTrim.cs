@@ -27,6 +27,10 @@ namespace SailSim.Core
             WindwardFlutter = windwardFlutter;
             LeewardFlutter = leewardFlutter;
         }
+
+        /// <summary>The same sail part of the way there: <paramref name="arrived"/> goes from 0 to 1.</summary>
+        public SailTrimState At(float angleDeg, float arrived) => new(
+            angleDeg, Fill * arrived, Backed, Drive * arrived, Mathf.Max(WindwardFlutter, 1f - arrived), LeewardFlutter * arrived);
     }
 
     public static class SailTrim
@@ -35,6 +39,9 @@ namespace SailSim.Core
         public const float WidestAngleDeg = 80f;
         /// <summary>A sail stays on its side until the wind is this far past dead astern.</summary>
         private const float ByTheLeeDeg = 10f;
+
+        /// <summary>How far out from the centreline the sheet lets the sail go.</summary>
+        public static float SheetLimitDeg(float trim) => Mathf.Lerp(ClosestAngleDeg, WidestAngleDeg, trim);
 
         /// <summary>
         /// Which side the sails belong on: 1 is port, for wind over the starboard side, and -1 is starboard.
@@ -52,7 +59,7 @@ namespace SailSim.Core
             // 0 is head to wind on the sail's own tack, 90 is abeam and 180 is astern.
             float wind = apparentWindAngleDeg * leewardSide;
             if (wind < 0f) wind += 360f;
-            float limit = Mathf.Lerp(ClosestAngleDeg, WidestAngleDeg, trim);
+            float limit = SheetLimitDeg(trim);
 
             if (backed)
             {
@@ -77,7 +84,7 @@ namespace SailSim.Core
         {
             float wind = apparentWindAngleDeg * leewardSide;
             if (wind < 0f) wind += 360f;
-            float angle = Mathf.Lerp(ClosestAngleDeg, WidestAngleDeg, trim) * Mathf.Deg2Rad;
+            float angle = SheetLimitDeg(trim) * Mathf.Deg2Rad;
             float speed = apparentWindSpeedKnots * HullDynamics.KnotsToMetersPerSecond;
             float push = 0.5f * 1.225f * speed * speed * areaM2 * 1.1f * Mathf.Max(0f, Mathf.Sin(wind * Mathf.Deg2Rad + angle));
             return push * new Vector2(-leewardSide * Mathf.Cos(angle), -Mathf.Sin(angle));

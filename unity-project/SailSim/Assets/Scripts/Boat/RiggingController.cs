@@ -23,6 +23,9 @@ namespace SailSim.Boat
             SailSelection.StormJib
         };
 
+        // Its windward sheet holds it about 43 degrees out. Any further and it stands edge-on, without turning the bow.
+        private const float FurthestBackedHeadsail = 0.5f;
+
         [Header("Harbor Loadout")]
         [SerializeField] private HarborLoadoutConfig harborLoadout = new HarborLoadoutConfig();
 
@@ -63,6 +66,8 @@ namespace SailSim.Boat
         /// <summary>True when the triggers control the throttle instead of a sheet.</summary>
         public bool ThrottleSelected { get; private set; }
         public bool AnchorDeployed => anchorDeployed;
+        /// <summary>True while a trigger works the active sheet. Only then can a sail be held against the wind.</summary>
+        public bool HandOnSheet { get; set; }
 
         public void ApplyHarborLoadout(HarborLoadoutConfig config)
         {
@@ -87,7 +92,7 @@ namespace SailSim.Boat
         /// <summary>Steps through the sails on board, and the throttle while the engine is running.</summary>
         public void CycleSheetTarget(int direction)
         {
-            List<SailSelection> available = GetAvailableSails();
+            List<SailSelection> available = GetWorkingSails();
             int count = available.Count + (engineEngaged ? 1 : 0);
             if (count == 0) return;
 
@@ -124,6 +129,16 @@ namespace SailSim.Boat
         {
             mainsailTrim = Mathf.Abs(mainsailTrim);
             headsailTrim = Mathf.Abs(headsailTrim);
+        }
+
+        /// <summary>Unless running, the wind takes back every sail that nobody is holding to windward.</summary>
+        public void LetGoOfBackedSails()
+        {
+            bool holding = HandOnSheet && !ThrottleSelected;
+            bool head = HarborLoadoutConfig.IsHeadsail(activeSheetTarget);
+            if (!holding || head) mainsailTrim = Mathf.Abs(mainsailTrim);
+            if (!holding || !head) headsailTrim = Mathf.Abs(headsailTrim);
+            headsailTrim = Mathf.Max(headsailTrim, -FurthestBackedHeadsail);
         }
 
         /// <summary>Hoists or lowers the active sail, or unrolls or furls the genoa.</summary>
@@ -170,6 +185,14 @@ namespace SailSim.Boat
         {
             if (harborLoadout == null || !harborLoadout.HasAnchor) return;
             anchorDeployed = !anchorDeployed;
+        }
+
+        /// <summary>The sails with something to do: another headsail only once the one on the forestay is down.</summary>
+        private List<SailSelection> GetWorkingSails()
+        {
+            List<SailSelection> sails = GetAvailableSails();
+            if (headsailHoist > 0f) sails.RemoveAll(sail => HarborLoadoutConfig.IsHeadsail(sail) && sail != setHeadsail);
+            return sails;
         }
 
         private List<SailSelection> GetAvailableSails()

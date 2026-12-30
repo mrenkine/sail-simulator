@@ -34,6 +34,8 @@ namespace SailSim.Core
         private HullDynamics hull;
         private Rigidbody body;
         private SailAerodynamicState sailState;
+        private readonly SailSwing mainSwing = new();
+        private readonly SailSwing headSwing = new();
         private Vector2 backedMain;
         private Vector2 backedHead;
 
@@ -41,6 +43,11 @@ namespace SailSim.Core
         private const float HeadsailLeverMeters = 3f;
         private const float MainsailLeverMeters = -1.5f;
         private const float SailHeightMeters = 6.5f;
+        // Further aft than this the wind keeps a sail on whichever side it is, so the boat can run wing on wing.
+        private const float WingOnWingDeg = 140f;
+
+        /// <summary>The sheet has stopped a swinging boom. Gives its speed in degrees per second.</summary>
+        public event System.Action<float> BoomStopped;
 
         public SailTrimState Mainsail { get; private set; }
         public SailTrimState Headsail { get; private set; }
@@ -151,9 +158,15 @@ namespace SailSim.Core
             // Once the wind crosses the boat, a sail held to windward is on its normal side.
             if (LeewardSide != 0 && side != LeewardSide) riggingController.ReleaseBackedSails();
             LeewardSide = side;
-            Mainsail = SailTrim.Evaluate(riggingController.MainsailTrim, riggingController.MainsailBacked, apparentWindAngleDeg, side);
-            Headsail = SailTrim.Evaluate(riggingController.HeadsailTrim, riggingController.HeadsailBacked, apparentWindAngleDeg, side);
+            if (Mathf.Abs(apparentWindAngleDeg) < WingOnWingDeg) riggingController.LetGoOfBackedSails();
+            Mainsail = Swing(mainSwing, riggingController.MainsailTrim, riggingController.MainsailBacked, out float boomSpeed);
+            Headsail = Swing(headSwing, riggingController.HeadsailTrim, riggingController.HeadsailBacked, out _);
+            if (boomSpeed > 0f) BoomStopped?.Invoke(boomSpeed);
         }
+
+        private SailTrimState Swing(SailSwing sail, float trim, bool backed, out float stoppedAt) => sail.Step(
+            Time.fixedDeltaTime, SailTrim.Evaluate(trim, backed, apparentWindAngleDeg, LeewardSide),
+            SailTrim.SheetLimitDeg(trim), apparentWindSpeedKnots, apparentWindAngleDeg, LeewardSide, out stoppedAt);
 
         private Vector2 BackedForce(SailTrimState sail, float areaRatio, float trim) => sail.Backed
             ? SailTrim.BackedForce(
