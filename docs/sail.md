@@ -19,6 +19,8 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Equipamiento seleccionable en puerto (Confirmado):** Mayor (con 1, 2 y 3 rizos), foque, génova, gennaker/spinnaker, tormentín, motor intraborda y ancla.  
 * **Escenarios y Ubicaciones:**  
   * **Zona inicial (MVP):** Port de Torredembarra y puertos cercanos de la zona (Costa Daurada / Tarragona).  
+  * **Puerto:** Pantalanes, muelles, espigones, calles y edificios reales, con barcos amarrados. Los espigones resguardan del oleaje.  
+  * **Atraque:** Se sale amarrado y con las velas abajo, se sueltan amarras y se puede volver a amarrar. Los pantalanes, los otros barcos y la costa detienen el casco.  
   * **Cartografía y batimetría:** Cartografía náutica real con profundidad/batimetría para control de calado, balizamiento (boyas, faros) y línea de costa fiel al mapa real. No se requiere actualización en tiempo real de la batimetría inicialmente; los datos de profundidad de canales y modificaciones se podrán actualizar en una fase posterior mediante un mecanismo de actualización dedicado.  
 * **Meteorología y Entorno:**  
   * **Modo tiempo real:** Consulta e integración de condiciones meteorológicas reales del enclave geográfico seleccionado (intensidad y dirección del viento, estado de la mar/olas, visibilidad, nubosidad y ciclo horario local).  
@@ -41,6 +43,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
     * **Gatillos (LT / RT):** Cazar / lascar la escota activa (mayor o proa). Manteniendo LT más allá del centro, la vela se acuartela a barlovento; al soltar, el viento la devuelve a sotavento (en popa se queda, a orejas de burro). Con el motor seleccionado: menos / más gas, con parada en punto muerto.  
     * **LB / RB:** Cambiar qué escota o maniobra estás controlando (velas a bordo y, con el motor en marcha, el gas).  
     * **Cruceta (D-Pad):** Izado/arriado de drizas, o desenrollar/enrollar la génova (arriba/abajo) y toma de rizos (izq./der.).  
+    * **Menú (Menu):** Amarra el barco al pantalán que tiene al costado, o suelta amarras.
     * **Botones (A/B/X/Y):** Motor auxiliar, ancla, alternar vista/zoom y menú de meteo/puerto.  
 * **Modos de Juego (Confirmado):**  
   * **Modo principal:** Navegación libre.  

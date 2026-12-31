@@ -11,7 +11,8 @@ namespace SailSim.Boat
         HeadsailSheet,
         Halyard,
         FurlingLine,
-        Anchor
+        Anchor,
+        MooringLines
     }
 
     /// <summary>
@@ -28,6 +29,7 @@ namespace SailSim.Boat
         private PhysicsEngine boat;
         private RiggingController rigging;
         private Anchor anchor;
+        private Mooring mooring;
         private RunningRigging ropes;
         private LineRenderer winchHandle;
 
@@ -59,6 +61,7 @@ namespace SailSim.Boat
             boat = GetComponentInParent<PhysicsEngine>();
             rigging = GetComponentInParent<RiggingController>();
             anchor = GetComponentInParent<Anchor>();
+            mooring = GetComponentInParent<Mooring>();
             ropes = lines;
             helm = new CrewFigure("Helm", transform, material, new Color(0.72f, 0.08f, 0.08f), new Color(0.08f, 0.1f, 0.18f), new Color(0.1f, 0.14f, 0.28f));
             deckhand = new CrewFigure("Deckhand", transform, material, new Color(0.93f, 0.72f, 0.08f), new Color(0.2f, 0.22f, 0.26f), new Color(0.65f, 0.08f, 0.08f));
@@ -130,6 +133,7 @@ namespace SailSim.Boat
             CrewTask? wanted = null;
             bool haul = false;
             if (anchor != null && anchor.State is AnchorState.Lowering or AnchorState.Weighing) wanted = CrewTask.Anchor;
+            if (mooring != null && mooring.HandlingLines) wanted = CrewTask.MooringLines;
             if (!Mathf.Approximately(rigging.HeadsailHoist, headHoist))
             {
                 wanted = RiggingController.IsFurling(rigging.SetHeadsail) ? CrewTask.FurlingLine : CrewTask.Halyard;
@@ -183,12 +187,15 @@ namespace SailSim.Boat
             CrewTask.HeadsailSheet => Floor(SheetSide * AisleX, -2.85f),
             CrewTask.FurlingLine => Floor(-AisleX, -2.3f),
             CrewTask.Anchor => OnDeck(0.12f, 4.1f),
+            CrewTask.MooringLines => OnDeck(mooring.Side * 0.45f, 3.6f),
             _ => Floor(side * AisleX, -2.55f)
         };
 
         private static Vector3 Floor(float x, float z) => new(x, CruiserModel.CockpitFloor, z);
 
         private static Vector3 OnDeck(float x, float z) => new(x, CruiserModel.Deck(x, z) + 0.01f, z);
+
+        private static bool IsAtTheBow(CrewTask task) => task is CrewTask.Anchor or CrewTask.MooringLines;
 
         /// <summary>From the cockpit over the seat and along the side deck to the bow.</summary>
         private static Vector3[] WayForward(float x) => new[]
@@ -203,13 +210,14 @@ namespace SailSim.Boat
             Vector3 to = Station(task);
             route.Clear();
             bool onDeck = feet.y > 0.8f;
-            if (task == CrewTask.Anchor || onDeck)
+            bool toTheBow = IsAtTheBow(task);
+            if (toTheBow || onDeck)
             {
                 Vector3[] way = WayForward(onDeck ? Mathf.Sign(feet.x) : side);
                 int nearest = 0;
                 for (int i = 1; i < way.Length; i++)
                     if (Vector3.Distance(feet, way[i]) < Vector3.Distance(feet, way[nearest])) nearest = i;
-                if (task == CrewTask.Anchor)
+                if (toTheBow)
                 {
                     if (!onDeck) Cross(feet, way[0]);
                     for (int i = onDeck ? nearest : 0; i < way.Length; i++) route.Add(way[i]);
@@ -287,6 +295,18 @@ namespace SailSim.Boat
                 float pull = working ? Mathf.Sin(work * 1.2f) * 0.1f : 0f;
                 left = new Vector3(-0.1f, 1.72f, 4.62f + pull);
                 right = new Vector3(0.14f, 1.72f, 4.62f - pull);
+            }
+            else if (Task == CrewTask.MooringLines)
+            {
+                // Hand over hand with the bow line, towards the pontoon.
+                var cleat = new Vector3(mooring.Side * (CruiserModel.HalfBeam(3.9f) - 0.08f), CruiserModel.Sheer(3.9f) + 0.15f, 3.9f);
+                TurnTo(cleat - feet);
+                wantedLean = 30f;
+                crouch = 0.25f;
+                float pull = working ? Mathf.Sin(work) * 0.12f : 0f;
+                Vector3 inboard = Vector3.ProjectOnPlane(feet - cleat, Vector3.up).normalized;
+                left = cleat + inboard * (0.2f + pull) + Vector3.up * 0.12f;
+                right = cleat + inboard * (0.2f - pull) + Vector3.up * 0.2f;
             }
             else if (Task != CrewTask.Resting)
             {

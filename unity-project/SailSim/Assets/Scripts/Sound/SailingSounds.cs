@@ -13,6 +13,8 @@ namespace SailSim.Sound
 
         private AudioSource wind, howl, mainFlogging, headFlogging, winch, rope, thud;
         private Anchor anchor;
+        private Mooring mooring;
+        private HullContact hullContact;
         private float mainTrim, headTrim, mainHoist, headHoist;
         private bool mainWasFlogging, headWasFlogging;
 
@@ -24,6 +26,8 @@ namespace SailSim.Sound
         private void Awake()
         {
             anchor = physicsEngine.GetComponent<Anchor>();
+            mooring = physicsEngine.GetComponent<Mooring>();
+            hullContact = physicsEngine.GetComponent<HullContact>();
             wind = Play("Wind", SoundSynth.Wind());
             howl = Play("Howl", SoundSynth.Howl());
             float[] flogging = SoundSynth.Flogging();
@@ -38,11 +42,16 @@ namespace SailSim.Sound
 
         private void Start() => Remember();
 
-        private void OnEnable() => physicsEngine.BoomStopped += OnBoomStopped;
+        private void OnEnable()
+        {
+            physicsEngine.BoomStopped += OnBoomStopped;
+            hullContact.Bumped += OnBumped;
+        }
 
         private void OnDisable()
         {
             if (physicsEngine != null) physicsEngine.BoomStopped -= OnBoomStopped;
+            if (hullContact != null) hullContact.Bumped -= OnBumped;
         }
 
         private void OnDestroy()
@@ -78,7 +87,7 @@ namespace SailSim.Sound
             // The windlass sounds like the winch, and the chain runs out like rope.
             bool hauling = rigging.MainsailTrim < mainTrim || rigging.HeadsailTrim < headTrim ||
                            anchor.State == AnchorState.Weighing;
-            bool running = anchor.State == AnchorState.Lowering || rigging.MainsailTrim > mainTrim || rigging.HeadsailTrim > headTrim ||
+            bool running = anchor.State == AnchorState.Lowering || mooring.HandlingLines || rigging.MainsailTrim > mainTrim || rigging.HeadsailTrim > headTrim ||
                            !Mathf.Approximately(rigging.MainsailHoist, mainHoist) ||
                            !Mathf.Approximately(rigging.HeadsailHoist, headHoist);
             Fade(winch, hauling ? 0.35f : 0f, 12f);
@@ -107,6 +116,8 @@ namespace SailSim.Sound
         {
             if (degPerSecond > 40f && rigging.MainsailHoist > 0.1f) Thud(Mathf.Clamp01(degPerSecond / 200f));
         }
+
+        private void OnBumped(float metersPerSecond) => Thud(Mathf.Clamp01(metersPerSecond / 1.5f));
 
         private void Thud(float volume)
         {

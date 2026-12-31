@@ -15,3 +15,4 @@ unity-project/SailSim/*.slnx
 unity-project/SailSim/.vscode/
 /build/
 /package/
+__pycache__/

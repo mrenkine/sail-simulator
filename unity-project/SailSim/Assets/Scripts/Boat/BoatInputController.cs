@@ -19,8 +19,13 @@ namespace SailSim.Boat
 
         private bool heldAtNeutral;
         private PhysicsEngine boat;
+        private Mooring mooring;
 
-        private void Awake() => boat = GetComponent<PhysicsEngine>();
+        private void Awake()
+        {
+            boat = GetComponent<PhysicsEngine>();
+            mooring = GetComponent<Mooring>();
+        }
 
         private void Update()
         {
@@ -31,6 +36,7 @@ namespace SailSim.Boat
             if (sailInput.EnginePressed) rigging.ToggleEngine();
             if (sailInput.AnchorPressed) rigging.ToggleAnchor();
             if (sailInput.SecurePressed) rigging.ToggleSecured();
+            if (sailInput.MooringPressed && mooring != null) mooring.Toggle();
             AdjustWithTriggers(sailInput.SheetTrimDelta);
             rigging.AdjustHalyard(sailInput.HalyardDelta * halyardSpeedPerSecond * Time.deltaTime);
 

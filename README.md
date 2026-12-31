@@ -13,6 +13,8 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 - **Vessel:** Monohull cruiser (~34 ft / ~10.3 m, e.g., Beneteau Oceanis 34.1, PER-compliant) with polar speed diagrams, heel, leeway, apparent vs. true wind, unintentional gybe risk, and draft modeling.
 - **Sail & Equipment Setup (Pre-voyage in Port):** Mainsail (1st, 2nd, and 3rd reefs), jib, genoa, gennaker/spinnaker, storm jib, inboard engine, and anchor.
 - **Setting & Cartography:** Port de Torredembarra and surrounding coast (Costa Daurada, Tarragona) using editable local bathymetry/cartography files (`GeoJSON`/`JSON` or depth grid) for draft checks and future channel updates.
+- **Harbour and coast:** The real pontoons, quays, breakwaters, streets and buildings of Torredembarra, with moored boats, the lighthouse and the hills behind. The breakwaters keep the waves out.
+- **Berthing:** Start tied up at a pontoon with the sails down, cast off, and tie up again on return. Pontoons, other boats and the shore stop the hull.
 - **Weather:**
   - **Live Mode:** Real-time marine weather via the Open-Meteo Marine API (wind, gusts, wave height/period, cloud cover, local time) with local caching for offline use.
   - **Manual Override:** Freely configure wind, waves, weather, and time of day to test storms and specific conditions.
@@ -33,6 +35,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 | **D-Pad (Up / Down)** | Raise / lower halyards, or unroll / furl the genoa |
 | **D-Pad (Left / Right)** | Reef in / out |
 | **View** | Make the active sail fast where it is, also against the wind, or let it go |
+| **Menu** | Make fast to the pontoon alongside, or cast off |
 | **A / B / X / Y** | Engine, anchor, camera/zoom, weather/port menu |
 
 ## Repository Setup & CI/CD (Xbox UWP)
@@ -57,6 +60,8 @@ Configure the following secrets under **Settings → Secrets and variables → A
 
 - **Depths and coast:** Institut Cartogràfic i Geològic de Catalunya (ICGC), [bathymetry v2.1](https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Bathymetry), CC BY 4.0, resampled to 5 m by `tools/import_bathymetry.py`.
 - **Lights and beacons:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, imported by `tools/import_seamarks.py`. `torredembarra_seamarks.json` is under the same licence, so changes to it must be shared under it too.
+- **Harbour, streets and buildings:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, imported by `tools/import_harbour.py`. `torredembarra_harbour.json` is under the same licence. Most building heights are estimated.
+- **Hills:** produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme do not incur any liability for any use of it.
 - **Weather:** [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
 
 Not for navigation.

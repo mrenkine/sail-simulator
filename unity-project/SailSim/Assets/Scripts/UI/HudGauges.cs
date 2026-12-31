@@ -396,14 +396,24 @@ namespace SailSim.UI
             public Vector2 Position;
             public float Heading;
             public IReadOnlyList<SeamarkData> Marks;
+            public float[][] Pontoons;
 
             public Overlay() : base(Size, Size) { }
+
+            private Vector2 OnChart(Vector2 centre, Vector2 place) =>
+                centre + new Vector2(place.x - Position.x, Position.y - place.y) * PixelsPerMeter;
 
             protected override void Draw(Painter2D p)
             {
                 var c = new Vector2(Size, Size) * 0.5f;
                 Circle(p, c, Size * 0.25f, Color.clear, new Color(1f, 1f, 1f, 0.25f), 1.5f);
                 Line(p, c, Polar(c, Heading, Size * 0.4f), new Color(1f, 1f, 1f, 0.5f), 2f);
+                foreach (float[] line in Pontoons)
+                {
+                    Vector2 from = OnChart(c, new Vector2(line[0], line[1])), to = OnChart(c, new Vector2(line[2], line[3]));
+                    if (Mathf.Max((from - c).magnitude, (to - c).magnitude) < Size * 0.5f - 4f)
+                        Line(p, from, to, new Color(0.9f, 0.86f, 0.74f), 1.5f);
+                }
                 foreach (SeamarkData mark in Marks)
                 {
                     Vector2 offset = (mark.Position - Position) * PixelsPerMeter;
@@ -421,7 +431,7 @@ namespace SailSim.UI
         private Vector2 origin;
         private float mapHeight;
 
-        public ChartView(Texture2D texture, BathymetryGridData grid, IReadOnlyList<SeamarkData> marks) : base(Size, Size)
+        public ChartView(Texture2D texture, BathymetryGridData grid, IReadOnlyList<SeamarkData> marks, HarbourData harbour) : base(Size, Size)
         {
             var window = new VisualElement();
             window.style.position = Position.Absolute;
@@ -445,6 +455,7 @@ namespace SailSim.UI
             }
 
             overlay.Marks = marks;
+            overlay.Pontoons = harbour?.pontoons ?? System.Array.Empty<float[]>();
             Add(overlay);
             Label north = AddLabel(20f, Text, 40f);
             north.text = "<b>N</b>";

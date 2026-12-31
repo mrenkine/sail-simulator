@@ -33,6 +33,8 @@ namespace SailSim.Input
         public bool MenuPressed { get; private set; }
         /// <summary>The View button makes the active sail fast, or lets it go.</summary>
         public bool SecurePressed { get; private set; }
+        /// <summary>The Menu button passes the mooring lines, or takes them in.</summary>
+        public bool MooringPressed { get; private set; }
 
         private void Update()
         {
@@ -61,6 +63,7 @@ namespace SailSim.Input
             ViewPressed = pad.buttonWest.wasPressedThisFrame;
             MenuPressed = pad.buttonNorth.wasPressedThisFrame;
             SecurePressed = pad.selectButton.wasPressedThisFrame;
+            MooringPressed = pad.startButton.wasPressedThisFrame;
         }
 
         /// <summary>Ignores small inputs and rescales the rest so that output still starts at zero.</summary>
@@ -79,7 +82,7 @@ namespace SailSim.Input
             RudderInput = SheetTrimDelta = HalyardDelta = 0f;
             CameraOrbitDelta = Vector2.zero;
             HalyardStep = ReefStep = SheetCycleStep = 0;
-            AmidshipsPressed = EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = false;
+            AmidshipsPressed = EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = MooringPressed = false;
         }
     }
 }

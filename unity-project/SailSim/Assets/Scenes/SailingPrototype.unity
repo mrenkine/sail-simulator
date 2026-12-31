@@ -349,6 +349,7 @@ MonoBehaviour:
   bathymetry: {fileID: 229536596}
   bodyMaterial: {fileID: 2100000, guid: ad7a816df8162e861a96049500568cad, type: 2}
   lightMaterial: {fileID: 2100000, guid: ffe1e76ba5c1abaf1b6b817892e1a4c0, type: 2}
+  landMaterial: {fileID: 2100000, guid: e29cbf27d48da76a0b2394ff6abe85eb, type: 2}
   minApparentSize: 0.007
 --- !u!4 &289488547
 Transform:
@@ -658,6 +659,8 @@ GameObject:
   - component: {fileID: 1625481810}
   - component: {fileID: 1625481811}
   - component: {fileID: 1625481812}
+  - component: {fileID: 1625481813}
+  - component: {fileID: 1625481814}
   m_Layer: 0
   m_Name: Boat
   m_TagString: Untagged
@@ -969,6 +972,9 @@ MonoBehaviour:
   weatherProvider: {fileID: 229536594}
   bathymetry: {fileID: 229536596}
   seamarks: {fileID: 289488546}
+  harbour: {fileID: 501200002}
+  mooring: {fileID: 1625481814}
+  hullContact: {fileID: 1625481813}
 --- !u!114 &1666558373
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1294,7 +1300,7 @@ Camera:
     width: 1
     height: 1
   near clip plane: 0.3
-  far clip plane: 2000
+  far clip plane: 12500
   field of view: 60
   orthographic: 0
   orthographic size: 5
@@ -1337,8 +1343,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1978597404}
-  - component: {fileID: 1978597403}
-  - component: {fileID: 1978597402}
   - component: {fileID: 1978597401}
   m_Layer: 0
   m_Name: Coast
@@ -1360,65 +1364,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SailSim::SailSim.World.CoastMesh
   bathymetry: {fileID: 229536596}
+  harbour: {fileID: 501200002}
+  material: {fileID: 2100000, guid: e29cbf27d48da76a0b2394ff6abe85eb, type: 2}
   maxDepthMeters: 3
   maxHeightMeters: 28
---- !u!23 &1978597402
-MeshRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1978597400}
-  m_Enabled: 1
-  m_CastShadows: 1
-  m_ReceiveShadows: 1
-  m_DynamicOccludee: 1
-  m_StaticShadowCaster: 0
-  m_MotionVectors: 1
-  m_LightProbeUsage: 1
-  m_ReflectionProbeUsage: 1
-  m_RayTracingMode: 2
-  m_RayTraceProcedural: 0
-  m_RayTracingAccelStructBuildFlagsOverride: 0
-  m_RayTracingAccelStructBuildFlags: 1
-  m_SmallMeshCulling: 1
-  m_ForceMeshLod: -1
-  m_MeshLodSelectionBias: 0
-  m_RenderingLayerMask: 1
-  m_RendererPriority: 0
-  m_Materials:
-  - {fileID: 2100000, guid: e29cbf27d48da76a0b2394ff6abe85eb, type: 2}
-  m_StaticBatchInfo:
-    firstSubMesh: 0
-    subMeshCount: 0
-  m_StaticBatchRoot: {fileID: 0}
-  m_ProbeAnchor: {fileID: 0}
-  m_LightProbeVolumeOverride: {fileID: 0}
-  m_ScaleInLightmap: 1
-  m_ReceiveGI: 1
-  m_PreserveUVs: 0
-  m_IgnoreNormalsForChartDetection: 0
-  m_ImportantGI: 0
-  m_StitchLightmapSeams: 1
-  m_SelectedEditorRenderState: 3
-  m_MinimumChartSize: 4
-  m_AutoUVMaxDistance: 0.5
-  m_AutoUVMaxAngle: 89
-  m_LightmapParameters: {fileID: 0}
-  m_GlobalIlluminationMeshLod: 0
-  m_SortingLayerID: 0
-  m_SortingLayer: 0
-  m_SortingOrder: 0
-  m_MaskInteraction: 0
-  m_AdditionalVertexStreams: {fileID: 0}
---- !u!33 &1978597403
-MeshFilter:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1978597400}
-  m_Mesh: {fileID: 0}
 --- !u!4 &1978597404
 Transform:
   m_ObjectHideFlags: 0
@@ -1533,6 +1482,83 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: SailSim::SailSim.Boat.CruiserModel
   material: {fileID: 2100000, guid: d5676a6de3b1827aea687aee3ecdda7c, type: 2}
+--- !u!114 &1625481813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625481799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a5f0c6a1b7d4e0f9a2c4d8e61b70a15, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.Boat.HullContact
+  harbour: {fileID: 501200002}
+  bathymetry: {fileID: 229536596}
+--- !u!114 &1625481814
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1625481799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a5f0c6a1b7d4e0f9a2c4d8e61b70a16, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.Boat.Mooring
+  harbour: {fileID: 501200002}
+  ropeMaterial: {fileID: 2100000, guid: d5676a6de3b1827aea687aee3ecdda7c, type: 2}
+  fenderMaterial: {fileID: 2100000, guid: e29cbf27d48da76a0b2394ff6abe85eb, type: 2}
+--- !u!1 &501200001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 501200003}
+  - component: {fileID: 501200002}
+  m_Layer: 0
+  m_Name: Harbour
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &501200002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 501200001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a5f0c6a1b7d4e0f9a2c4d8e61b70a11, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: SailSim::SailSim.World.Harbour
+  fileName: torredembarra_harbour.json
+  bathymetry: {fileID: 229536596}
+  water: {fileID: 229536593}
+  material: {fileID: 2100000, guid: e29cbf27d48da76a0b2394ff6abe85eb, type: 2}
+--- !u!4 &501200003
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 501200001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -1545,3 +1571,4 @@ SceneRoots:
   - {fileID: 1978597404}
   - {fileID: 289488547}
   - {fileID: 1666558374}
+  - {fileID: 501200003}

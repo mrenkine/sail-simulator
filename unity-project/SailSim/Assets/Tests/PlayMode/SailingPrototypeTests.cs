@@ -48,7 +48,8 @@ namespace SailSim.Tests.PlayMode
             MarineWeatherSnapshot steady = Weather.ActiveSnapshot;
             steady.gustSpeedKnots = steady.windSpeedKnots;
             Weather.SetManualWeather(steady);
-            menu.CastOff();
+            menu.StartAtBerth = false;
+            menu.GoAboard();
             Time.timeScale = 10f;
         }
 
@@ -232,13 +233,16 @@ namespace SailSim.Tests.PlayMode
             LowerSails();
             rigging.AdjustHalyard(1f);
             rigging.AdjustActiveSheet(-0.4f);
+            // At full speed a slow frame would haul the sail right across, where it hardly pushes.
+            Time.timeScale = 1f;
+            yield return null;
             InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
             // Close to the wind, where a backed headsail is used to bear away.
             boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, Weather.WindDirectionDeg - 40f, 0f);
             yield return new WaitForFixedUpdate();
             yield return null;
-            Time.timeScale = 1f;
-            yield return new WaitForSeconds(1.3f);
+            // By the sail and not by the clock, because the first frames can be slow.
+            for (float giveUp = Time.time + 6f; !(rigging.HeadsailBacked && rigging.HeadsailTrim > 0.45f) && Time.time < giveUp;) yield return null;
             InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.Select));
             yield return null;
             yield return null;
@@ -246,8 +250,8 @@ namespace SailSim.Tests.PlayMode
             Time.timeScale = 10f;
             float before = boat.HeadingDeg;
             yield return new WaitForSeconds(15f);
-            Report("genoa backed, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
-            Assert.Less(Mathf.DeltaAngle(before, boat.HeadingDeg), -10f, "Wind from starboard should push the bow to port.");
+            Report($"genoa backed {rigging.HeadsailTrim:0.00} at {boat.Headsail.AngleDeg:0} deg, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
+            Assert.Less(Mathf.DeltaAngle(before, boat.HeadingDeg), -30f, "Wind from starboard should push the bow to port.");
         }
 
         [UnityTest]
@@ -304,7 +308,8 @@ namespace SailSim.Tests.PlayMode
         [UnityTest]
         public IEnumerator Gusts_ReachTheBoat()
         {
-            menu.CastOff();
+            menu.StartAtBerth = false;
+            menu.GoAboard();
             Time.timeScale = 10f;
             float least = 100f, most = 0f;
             for (float until = Time.time + 90f; Time.time < until;)
@@ -448,14 +453,16 @@ namespace SailSim.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator Menu_ChoosesSailsWithTheControllerAndCastsOff()
+        public IEnumerator Menu_ChoosesSailsWithTheControllerAndGoesAboard()
         {
             Assert.IsTrue(menu.IsOpen);
             Assert.AreEqual(0f, Time.timeScale);
 
-            // Down to "Mainsail" and leave it ashore, then back up to cast off.
+            // Down to "Mainsail" and leave it ashore, then back up to go aboard.
+            yield return Press(GamepadButton.DpadDown);
             yield return Press(GamepadButton.DpadDown);
             yield return Press(GamepadButton.South);
+            yield return Press(GamepadButton.DpadUp);
             yield return Press(GamepadButton.DpadUp);
             yield return Press(GamepadButton.South);
 
@@ -474,14 +481,14 @@ namespace SailSim.Tests.PlayMode
             {
                 Localization.Current = Language.English;
                 var hud = Object.FindAnyObjectByType<SailingHudController>();
-                StringAssert.Contains("Cast off", menu.BuildMenuText());
+                StringAssert.Contains("Go aboard", menu.BuildMenuText());
                 StringAssert.Contains("Heel", hud.ReadText());
 
                 // The language is the last row, one step up from the first.
                 yield return Press(GamepadButton.DpadUp);
                 yield return Press(GamepadButton.South);
                 Assert.AreEqual(Language.Spanish, Localization.Current);
-                StringAssert.Contains("Soltar amarras", menu.BuildMenuText());
+                StringAssert.Contains("Embarcar", menu.BuildMenuText());
                 StringAssert.Contains("cazar / lascar", HarborMenu.BuildControlsText());
                 StringAssert.Contains("Escora", hud.ReadText());
                 StringAssert.Contains("Escota de mayor", hud.ReadText());
@@ -518,7 +525,7 @@ namespace SailSim.Tests.PlayMode
             yield return null;
             Assert.AreEqual(4, seamarks.Marks.Count);
             SeamarkData lighthouse = seamarks.Marks.Single(m => m.type == "light_major");
-            Assert.Less(depth.SampleDepthMeters(lighthouse.Position), -50f, "The survey shows the tower itself.");
+            Assert.That(depth.SampleDepthMeters(lighthouse.Position), Is.InRange(-30f, -10f), "Should stand on the cliffs.");
             SeamarkData entrance = seamarks.Marks.Single(m => m.lightColour == "green");
             Assert.Less(Vector2.Distance(entrance.Position, new Vector2(217f, 203f)), 100f, "Should be by the entrance.");
         }
@@ -532,7 +539,7 @@ namespace SailSim.Tests.PlayMode
             Assert.Less(depth.SampleDepthMeters(new Vector2(350f, 308f)), 0f, "Breakwater");
             Assert.Greater(depth.SampleDepthMeters(new Vector2(770f, -154f)), 15f, "Open sea");
             yield return null;
-            Assert.Greater(Object.FindAnyObjectByType<CoastMesh>().GetComponent<MeshFilter>().sharedMesh.vertexCount, 10000);
+            Assert.Greater(Object.FindAnyObjectByType<CoastMesh>().VertexCount, 10000);
         }
 
         private IEnumerator Press(GamepadButton button)
