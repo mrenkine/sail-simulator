@@ -50,6 +50,14 @@ namespace SailSim.Boat
         private Transform forestay;
         private float flapTime;
 
+        /// <summary>Corners of the sails, for the ropes that hold them.</summary>
+        public Vector3 MainClew { get; private set; }
+        public Vector3 MainHead { get; private set; }
+        public Vector3 HeadsailClew { get; private set; } = ForestayBottom + Vector3.up * 0.5f;
+        public Vector3 HeadsailHead { get; private set; } = ForestayBottom;
+        public Vector3 BoomPoint(float metersAft) =>
+            Gooseneck + Quaternion.Euler(0f, mainsail.AngleDeg, 0f) * new Vector3(0f, -0.07f, -metersAft);
+
         /// <summary>Positive when the boom is out to port.</summary>
         public float BoomAngleDeg => mainsail.AngleDeg;
         /// <summary>Positive when the headsail is out to port.</summary>
@@ -89,6 +97,8 @@ namespace SailSim.Boat
                 Vector3 clew = Gooseneck + boomSwing * new Vector3(0f, 0f, -BoomLengthMeters * reef);
                 Vector3 head = Gooseneck + Vector3.up * (MainLuffMeters * reef * rigging.MainsailHoist);
                 Shape(mainsail, Gooseneck, head, clew, 0.16f, wind);
+                MainClew = clew;
+                MainHead = head;
                 PlaceTelltales(mainsail, physicsEngine.Mainsail);
             }
 
@@ -113,6 +123,8 @@ namespace SailSim.Boat
                 Vector3 head = Vector3.Lerp(ForestayBottom, ForestayTop, top);
                 Vector3 clew = tack + Vector3.up * 0.5f + Quaternion.Euler(0f, headsail.AngleDeg, 0f) * new Vector3(0f, 0f, -foot);
                 Shape(headsail, tack, head, clew, camber, wind);
+                HeadsailClew = clew;
+                HeadsailHead = head;
                 PlaceTelltales(headsail, physicsEngine.Headsail);
             }
         }

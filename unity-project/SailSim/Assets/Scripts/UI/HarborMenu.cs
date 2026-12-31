@@ -207,7 +207,7 @@ namespace SailSim.UI
 
         public static string BuildControlsText() => Localization.Pick(
             "<b>CONTROLS</b>\n\n" +
-            "Left stick: helm\n" +
+            "Left stick: turn the wheel (press: amidships)\n" +
             "Right stick: camera\n" +
             "LT / RT: trim in / ease the sheet\n" +
             "   keep LT held: push the sail to windward\n" +
@@ -221,7 +221,7 @@ namespace SailSim.UI
             "X: camera zoom\n" +
             "Y: port and weather menu",
             "<b>CONTROLES</b>\n\n" +
-            "Stick izquierdo: timón\n" +
+            "Stick izquierdo: girar la rueda (pulsar: a la vía)\n" +
             "Stick derecho: cámara\n" +
             "LT / RT: cazar / lascar la escota\n" +
             "   mantener LT: acuartelar a barlovento\n" +

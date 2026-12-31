@@ -37,6 +37,7 @@ namespace SailSim.Core
         private SailAerodynamicState sailState;
         private readonly SailSwing mainSwing = new();
         private readonly SailSwing headSwing = new();
+        private bool goingAmidships;
         private Vector2 backedMain;
         private Vector2 backedHead;
 
@@ -57,7 +58,7 @@ namespace SailSim.Core
         /// <summary>The side the sails are blown to: 1 is port and -1 is starboard.</summary>
         public int LeewardSide { get; private set; }
 
-        /// <summary>Where the rudder is now, from -1 to 1. It follows the helm at the speed of a person's hands.</summary>
+        /// <summary>Where the rudder is, from -1 (port) to 1. It stays there until somebody turns the wheel.</summary>
         public float RudderPosition { get; private set; }
         public float HeadingDeg => transform.eulerAngles.y;
         public float BoatSpeedOverGroundKnots => boatSpeedOverGroundKnots;
@@ -205,10 +206,20 @@ namespace SailSim.Core
             Steer(forward, starboard, forwardSpeed);
         }
 
+        private void Update()
+        {
+            if (sailInput == null) return;
+            float helm = sailInput.RudderInput, step = RudderTravelPerSecond * Time.deltaTime;
+            if (sailInput.AmidshipsPressed) goingAmidships = true;
+            else if (helm != 0f) goingAmidships = false;
+            if (helm != 0f) RudderPosition = Mathf.Clamp(RudderPosition + helm * step, -1f, 1f);
+            // Let go very close to the middle and it settles there.
+            else if (goingAmidships || Mathf.Abs(RudderPosition) < 0.03f) RudderPosition = Mathf.MoveTowards(RudderPosition, 0f, step);
+            if (RudderPosition == 0f) goingAmidships = false;
+        }
+
         private void Steer(Vector3 forward, Vector3 starboard, float forwardSpeed)
         {
-            float helm = sailInput != null ? sailInput.RudderInput : 0f;
-            RudderPosition = Mathf.MoveTowards(RudderPosition, helm, RudderTravelPerSecond * Time.fixedDeltaTime);
             float moment = HullDynamics.RudderMoment(RudderPosition, forwardSpeed) +
                            HullDynamics.PropWashMoment(RudderPosition, engine != null ? engine.ThrustNewtons : 0f);
             body.AddTorque(Vector3.up * (moment + HullDynamics.YawDamping(body.angularVelocity.y, forwardSpeed)));

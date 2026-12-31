@@ -18,6 +18,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
   - **Manual Override:** Freely configure wind, waves, weather, and time of day to test storms and specific conditions.
   - **Gusts and shifts:** The wind rises to the forecast gust, eases and shifts a few degrees.
   - **Day and night:** Sun, twilight, moon and stars follow the hour. The boat shows its navigation lights from sunset to sunrise.
+- **Sea and crew:** Crossing swells and wind chop, whitecaps, wake and drifting clouds. One person steers and another works the rope in use.
 - **Game Mode:** Free sail.
 - **Languages:** English and Spanish, chosen in the port menu. It starts in the console's language.
 
@@ -25,12 +26,13 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 
 | Control | Action |
 | :--- | :--- |
-| **Left Stick** | Rudder / helm (port / starboard) |
+| **Left Stick** | Turn the wheel to port / starboard. It stays where you leave it; press the stick to bring it amidships |
 | **Right Stick** | Third-person orbital camera |
 | **LT / RT** | Trim / ease active sheet, or less / more throttle. Keep LT held past the centre to push the sail to windward; let go and the wind swings it back |
 | **LB / RB** | Cycle active control (sails on board, and throttle while the engine runs) |
 | **D-Pad (Up / Down)** | Raise / lower halyards, or unroll / furl the genoa |
 | **D-Pad (Left / Right)** | Reef in / out |
+| **View** | Make the active sail fast where it is, also against the wind, or let it go |
 | **A / B / X / Y** | Engine, anchor, camera/zoom, weather/port menu |
 
 ## Repository Setup & CI/CD (Xbox UWP)

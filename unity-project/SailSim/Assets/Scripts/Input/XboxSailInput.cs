@@ -12,7 +12,7 @@ namespace SailSim.Input
         [SerializeField] private float rightStickDeadzone = 0.15f;
         [SerializeField] private float triggerThreshold = 0.08f;
 
-        /// <summary>-1 is full port, 1 is full starboard.</summary>
+        /// <summary>How fast the wheel is turned: -1 is quickly to port, 1 quickly to starboard and 0 leaves it.</summary>
         public float RudderInput { get; private set; }
         public Vector2 CameraOrbitDelta { get; private set; }
         /// <summary>Negative trims in (LT), positive eases (RT).</summary>
@@ -25,6 +25,8 @@ namespace SailSim.Input
         public int ReefStep { get; private set; }
         /// <summary>1 selects the next sheet, -1 the previous one, 0 otherwise.</summary>
         public int SheetCycleStep { get; private set; }
+        /// <summary>Pressing the left stick brings the rudder amidships.</summary>
+        public bool AmidshipsPressed { get; private set; }
         public bool EnginePressed { get; private set; }
         public bool AnchorPressed { get; private set; }
         public bool ViewPressed { get; private set; }
@@ -53,6 +55,7 @@ namespace SailSim.Input
             HalyardStep = Axis(pad.dpad.up.wasPressedThisFrame, pad.dpad.down.wasPressedThisFrame);
             ReefStep = Axis(pad.dpad.left.wasPressedThisFrame, pad.dpad.right.wasPressedThisFrame);
             SheetCycleStep = Axis(pad.rightShoulder.wasPressedThisFrame, pad.leftShoulder.wasPressedThisFrame);
+            AmidshipsPressed = pad.leftStickButton.wasPressedThisFrame;
             EnginePressed = pad.buttonSouth.wasPressedThisFrame;
             AnchorPressed = pad.buttonEast.wasPressedThisFrame;
             ViewPressed = pad.buttonWest.wasPressedThisFrame;
@@ -76,7 +79,7 @@ namespace SailSim.Input
             RudderInput = SheetTrimDelta = HalyardDelta = 0f;
             CameraOrbitDelta = Vector2.zero;
             HalyardStep = ReefStep = SheetCycleStep = 0;
-            EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = false;
+            AmidshipsPressed = EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = false;
         }
     }
 }

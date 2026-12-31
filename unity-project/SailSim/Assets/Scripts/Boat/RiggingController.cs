@@ -23,9 +23,6 @@ namespace SailSim.Boat
             SailSelection.StormJib
         };
 
-        // Its windward sheet holds it about 43 degrees out. Any further and it stands edge-on, without turning the bow.
-        private const float FurthestBackedHeadsail = 0.5f;
-
         [Header("Harbor Loadout")]
         [SerializeField] private HarborLoadoutConfig harborLoadout = new HarborLoadoutConfig();
 
@@ -155,7 +152,6 @@ namespace SailSim.Boat
             bool head = HarborLoadoutConfig.IsHeadsail(activeSheetTarget);
             if (!MainsailSecured && (!holding || head)) mainsailTrim = Mathf.Abs(mainsailTrim);
             if (!HeadsailSecured && (!holding || !head)) headsailTrim = Mathf.Abs(headsailTrim);
-            headsailTrim = Mathf.Max(headsailTrim, -FurthestBackedHeadsail);
         }
 
         /// <summary>Hoists or lowers the active sail, or unrolls or furls the genoa.</summary>

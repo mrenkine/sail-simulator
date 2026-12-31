@@ -70,6 +70,35 @@ namespace SailSim.Boat
             }
         }
 
+        /// <summary>Turns an outline of (radius, height) about the vertical axis, squashed to an oval.</summary>
+        public void Turned(Vector3 origin, float wide, float deep, params Vector2[] outline)
+        {
+            const int sides = 14;
+            var rows = new List<Vector3[]>();
+            foreach (Vector2 point in outline)
+            {
+                var row = new Vector3[sides + 1];
+                for (int i = 0; i <= sides; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / sides;
+                    row[i] = origin + new Vector3(Mathf.Cos(angle) * point.x * wide, point.y, Mathf.Sin(angle) * point.x * deep);
+                }
+                rows.Add(row);
+            }
+            Surface(rows);
+        }
+
+        public void Ball(Vector3 centre, Vector3 radii)
+        {
+            var outline = new Vector2[9];
+            for (int i = 0; i < outline.Length; i++)
+            {
+                float angle = Mathf.PI * i / (outline.Length - 1);
+                outline[i] = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle) * radii.y);
+            }
+            Turned(centre, radii.x, radii.z, outline);
+        }
+
         public void Path(float radius, params Vector3[] points)
         {
             for (int i = 1; i < points.Length; i++) Tube(points[i - 1], points[i], radius);

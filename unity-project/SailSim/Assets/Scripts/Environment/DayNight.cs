@@ -104,6 +104,12 @@ namespace SailSim.Environment
             sky.SetColor("_Glow", Blend(height, Color.black, new Color(0.75f, 0.3f, 0.08f), new Color(0.3f, 0.27f, 0.2f)) * (1f - grey));
             sky.SetColor("_Disk", sun.color * (1f - Mathf.InverseLerp(0.5f, 0.9f, clouds)));
             sky.SetVector("_SunDirection", toSun);
+            // A covered sky is already grey, and the clouds only give it some relief.
+            Color lightCloud = Blend(height, new Color(0.05f, 0.06f, 0.09f), new Color(0.95f, 0.6f, 0.45f), new Color(0.97f, 0.98f, 1f));
+            Color darkCloud = Blend(height, new Color(0.02f, 0.025f, 0.04f), new Color(0.3f, 0.25f, 0.32f), new Color(0.6f, 0.66f, 0.74f));
+            sky.SetFloat("_CloudCover", clouds);
+            sky.SetColor("_CloudLight", Color.Lerp(lightCloud, overcast * 1.1f, grey));
+            sky.SetColor("_CloudShade", Color.Lerp(darkCloud, overcast * 0.78f, grey));
 
             RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.1f, 0.13f, 0.21f), new Color(0.5f, 0.58f, 0.68f), day);
             RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.08f, 0.1f, 0.16f), new Color(0.46f, 0.5f, 0.54f), day);

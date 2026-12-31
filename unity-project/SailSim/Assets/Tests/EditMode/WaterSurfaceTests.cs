@@ -15,5 +15,20 @@ namespace SailSim.Tests.EditMode
             Assert.AreEqual(expectedEast, direction.x, 0.001f);
             Assert.AreEqual(expectedNorth, direction.y, 0.001f);
         }
+
+        [Test]
+        public void Waves_AreAsHighAsTheForecast()
+        {
+            float squares = 0f;
+            foreach (WaterSurface.Wave wave in WaterSurface.Build(1.2f, 6f, 90f, 0f, 0f)) squares += wave.Amplitude * wave.Amplitude / 2f;
+            Assert.AreEqual(1.2f, 4f * Mathf.Sqrt(squares), 0.05f);
+        }
+
+        [Test]
+        public void ShortHighWaves_NeverGetTooSteep()
+        {
+            foreach (WaterSurface.Wave wave in WaterSurface.Build(8f, 2f, 90f, 60f, 0f))
+                Assert.LessOrEqual(wave.Amplitude * wave.WaveNumber, 0.31f);
+        }
     }
 }

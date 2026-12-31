@@ -152,11 +152,63 @@ namespace SailSim.Tests.PlayMode
             yield return new WaitForSeconds(6f);
             float turned = Mathf.DeltaAngle(before, boat.HeadingDeg);
             InputSystem.QueueStateEvent(pad, new GamepadState());
-            yield return new WaitForSeconds(4f);
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(1f, boat.RudderPosition, 0.01f, "The rudder should stay where it was left.");
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.LeftStick));
+            yield return new WaitForSeconds(3.5f);
+            Assert.AreEqual(0f, boat.RudderPosition, "Pressing the stick brings it amidships.");
             float after = Mathf.DeltaAngle(before, boat.HeadingDeg);
             Report($"slow turn {turned:0.0}, then {after:0.0}");
             Assert.Greater(turned, 6f);
             Assert.Greater(after, turned + 1.5f, "Should keep swinging for a while.");
+        }
+
+        [UnityTest]
+        public IEnumerator Sheet_NeverStopsBetweenBothSides()
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            // Close to the wind the sail can't fill the whole sheet, which leaves a lot of slack.
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, Weather.WindDirectionDeg - 40f, 0f);
+            rigging.AdjustActiveSheet(1f);
+            yield return new WaitForSeconds(2f);
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 1f });
+            yield return new WaitForSeconds(0.4f);
+            float last = boat.Mainsail.AngleDeg;
+            for (int i = 0; i < 8; i++)
+            {
+                yield return new WaitForSeconds(0.25f);
+                Assert.Less(boat.Mainsail.AngleDeg, last - 2f, $"Should keep moving, step {i}.");
+                last = boat.Mainsail.AngleDeg;
+            }
+            Assert.Less(last, -20f);
+        }
+
+        [UnityTest]
+        public IEnumerator Crew_SteersAndGoesToTheRopeInUse()
+        {
+            var crew = boat.GetComponentInChildren<Crew>();
+            StartSailing();
+            Time.timeScale = 1f;
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            Transform wheel = boat.GetComponentsInChildren<Transform>().First(t => t.name == "Wheel");
+            Quaternion before = wheel.localRotation;
+            yield return new WaitForSeconds(0.3f);
+            Assert.Greater(Quaternion.Angle(before, wheel.localRotation), 20f, "The wheel should turn.");
+            Assert.Less(crew.HelmHandToRimMeters, 0.25f, "Hands on the wheel.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 0.3f });
+            yield return new WaitForSeconds(4f);
+            Assert.AreEqual(CrewTask.Mainsheet, crew.Task);
+            Assert.IsTrue(crew.AtWork, "Should have reached the winch.");
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            Time.timeScale = 5f;
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(9f);
+            Assert.AreEqual(CrewTask.Anchor, crew.Task);
+            Assert.Greater(crew.CrewPosition.z, 3.5f, "Should be on the bow.");
+            yield return new WaitForSeconds(25f);
+            Assert.Less(crew.CrewPosition.z, -1f, "Should be back in the cockpit.");
         }
 
         [UnityTest]
@@ -185,6 +237,13 @@ namespace SailSim.Tests.PlayMode
             boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, Weather.WindDirectionDeg - 40f, 0f);
             yield return new WaitForFixedUpdate();
             yield return null;
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(1.3f);
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.Select));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(rigging.HeadsailSecured);
+            Time.timeScale = 10f;
             float before = boat.HeadingDeg;
             yield return new WaitForSeconds(15f);
             Report("genoa backed, turned " + Mathf.DeltaAngle(before, boat.HeadingDeg));
