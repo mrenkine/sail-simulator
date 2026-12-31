@@ -1,3 +1,4 @@
+using SailSim.Environment;
 using UnityEngine;
 
 namespace SailSim.Input
@@ -16,9 +17,12 @@ namespace SailSim.Input
         [Tooltip("The view button steps through these distances.")]
         [SerializeField] private float[] zoomDistances = { 18f, 30f, 12f };
 
+        private WaterSurface water;
         private int zoomIndex;
         private float yawDeg;
         private float pitchDeg = 22f;
+
+        private void Awake() => water = FindAnyObjectByType<WaterSurface>();
 
         private void LateUpdate()
         {
@@ -36,7 +40,9 @@ namespace SailSim.Input
             }
             Quaternion rotation = Quaternion.Euler(pitchDeg, target.eulerAngles.y + yawDeg, 0f);
             Vector3 pivot = target.position + Vector3.up * heightOffset;
-            transform.position = pivot - (rotation * Vector3.forward * distance);
+            Vector3 position = pivot - (rotation * Vector3.forward * distance);
+            if (water != null) position.y = Mathf.Max(position.y, water.SampleHeight(position) + 1f);
+            transform.position = position;
             transform.LookAt(pivot);
         }
     }

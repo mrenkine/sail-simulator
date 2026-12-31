@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using SailSim.Input;
+using SailSim.Core;
 using UnityEngine;
 
 namespace SailSim.Boat
@@ -11,8 +11,12 @@ namespace SailSim.Boat
     public sealed class CruiserModel : MonoBehaviour
     {
         private const float SternZ = -5.1f, BowZ = 5.15f;
-        private const float CockpitAft = -4.75f, CockpitFore = -1.55f, CockpitHalfWidth = 0.98f, CockpitFloor = 0.5f;
+        private const float CockpitAft = -4.75f, CockpitFore = -1.55f, CockpitHalfWidth = 0.98f;
+        public const float CockpitFloor = 0.5f;
         private const float RoofAft = -1.55f, RoofFore = 3.1f;
+        public const float WheelRadius = 0.42f;
+        /// <summary>Just far enough from the middle for the rim to clear the side of the cockpit.</summary>
+        public const float WheelX = 0.53f;
         private const float BootTop = 0.08f, BootTopEnd = 0.17f;
 
         private static readonly Color White = new(0.93f, 0.94f, 0.95f);
@@ -24,13 +28,14 @@ namespace SailSim.Boat
         private static readonly Color Steel = new(0.72f, 0.75f, 0.78f);
 
         [SerializeField] private Material material;
-        [SerializeField] private XboxSailInput sailInput;
 
         private readonly List<Mesh> meshes = new();
         private readonly Transform[] wheels = new Transform[2];
+        private PhysicsEngine physicsEngine;
 
         private void Awake()
         {
+            physicsEngine = GetComponentInParent<PhysicsEngine>();
             BuildHull();
             BuildDeck();
             BuildCoachroof();
@@ -39,7 +44,10 @@ namespace SailSim.Boat
             BuildAnchor();
             BuildRigging();
             BuildUnderwater();
-            for (int i = 0; i < wheels.Length; i++) wheels[i] = BuildWheel(i == 0 ? -0.62f : 0.62f);
+            for (int i = 0; i < wheels.Length; i++) wheels[i] = BuildWheel(i == 0 ? -1f : 1f);
+            var lines = gameObject.AddComponent<RunningRigging>();
+            lines.Set(material);
+            gameObject.AddComponent<Crew>().Set(material, lines);
         }
 
         private void OnDestroy()
@@ -49,10 +57,17 @@ namespace SailSim.Boat
 
         private void Update()
         {
-            foreach (Transform wheel in wheels)
-                wheel.localRotation = Quaternion.Slerp(
-                    wheel.localRotation, Quaternion.Euler(0f, 0f, -150f * sailInput.RudderInput), 6f * Time.deltaTime);
+            foreach (Transform wheel in wheels) wheel.localRotation = Quaternion.Euler(0f, 0f, WheelAngleDeg(physicsEngine.RudderPosition));
         }
+
+        /// <summary>One and a quarter turns from amidships to hard over, clockwise to starboard.</summary>
+        public static float WheelAngleDeg(float rudder) => -450f * rudder;
+
+        public static Vector3 WheelCentre(float side) => new(side * WheelX, 1.32f, -3.93f);
+        /// <summary>Winches for the headsail sheets, next to the cockpit.</summary>
+        public static Vector3 CoamingWinch(float side) => new(side * 1.07f, 1.47f, -3.1f);
+        /// <summary>Winches on the coachroof: the mainsheet to port, and halyards and reefs to starboard.</summary>
+        public static Vector3 RoofWinch(float side) => new(side * 0.62f, RoofTop(-1.2f) + 0.07f, -1.2f);
 
         /// <summary>Half the beam at the deck. The widest point is just aft of the middle, and the stern stays wide.</summary>
         public static float HalfBeam(float z)
@@ -143,7 +158,7 @@ namespace SailSim.Boat
         }
 
         /// <summary>Height of the deck, which curves up a little in the middle.</summary>
-        private static float Deck(float x, float z)
+        public static float Deck(float x, float z)
         {
             float beam = Mathf.Max(0.05f, HalfBeam(z));
             return Sheer(z) + 0.07f * (1f - x * x / (beam * beam));
@@ -240,7 +255,7 @@ namespace SailSim.Boat
 
         private static float RoofHeight(float z) => 0.5f * Mathf.Pow(1f - Mathf.Pow(Mathf.InverseLerp(RoofAft, RoofFore, z), 2.4f), 0.75f) + 0.01f;
 
-        private static float RoofTop(float z) => Deck(0f, z) + RoofHeight(z);
+        public static float RoofTop(float z) => Deck(0f, z) + RoofHeight(z);
 
         private static Vector3 RoofSide(float z, float up, float side)
         {
@@ -294,8 +309,8 @@ namespace SailSim.Boat
                 dark.Tube(new Vector3(side * 1.07f, 1.42f, -3.1f), new Vector3(side * 1.07f, 1.48f, -3.1f), 0.09f, 12);
                 steel.Tube(new Vector3(side * 0.62f, RoofTop(-1.2f) - 0.02f, -1.2f), new Vector3(side * 0.62f, RoofTop(-1.2f) + 0.13f, -1.2f), 0.075f, 12);
                 // The pedestal of each wheel.
-                shell.Box(new Vector3(side * 0.62f - 0.11f, CockpitFloor, -3.86f), new Vector3(side * 0.62f + 0.11f, 1.35f, -3.66f));
-                dark.Box(new Vector3(side * 0.62f - 0.13f, 1.35f, -3.88f), new Vector3(side * 0.62f + 0.13f, 1.42f, -3.64f));
+                shell.Box(new Vector3(side * WheelX - 0.11f, CockpitFloor, -3.86f), new Vector3(side * WheelX + 0.11f, 1.35f, -3.66f));
+                dark.Box(new Vector3(side * WheelX - 0.13f, 1.35f, -3.88f), new Vector3(side * WheelX + 0.13f, 1.42f, -3.64f));
             }
             // The table between the seats.
             teak.Box(new Vector3(-0.14f, 0.72f, -3.0f), new Vector3(0.14f, 1.12f, -2.0f));
@@ -309,15 +324,19 @@ namespace SailSim.Boat
                 new Vector3(Mathf.Min(side * x0, side * x1), y0, z0), new Vector3(Mathf.Max(side * x0, side * x1), y1, z1));
         }
 
-        private Transform BuildWheel(float x)
+        private Transform BuildWheel(float side)
         {
-            const float radius = 0.42f;
+            const float radius = WheelRadius;
             var mesh = new PartsMesh();
             Vector3 Rim(float angle) => new(Mathf.Cos(angle) * radius, Mathf.Sin(angle) * radius, 0f);
-            for (int i = 0; i < 24; i++) mesh.Tube(Rim(i * Mathf.PI / 12f), Rim((i + 1) * Mathf.PI / 12f), 0.018f);
-            for (int i = 0; i < 6; i++) mesh.Tube(Vector3.zero, Rim(i * Mathf.PI / 3f), 0.01f);
+            for (int i = 0; i < 24; i++) mesh.Tube(Rim(i * Mathf.PI / 12f), Rim((i + 1) * Mathf.PI / 12f), 0.02f);
+            for (int i = 0; i < 6; i++) mesh.Tube(Vector3.zero, Rim(i * Mathf.PI / 3f), 0.013f);
             Transform wheel = Add("Wheel", mesh, Glass);
-            wheel.localPosition = new Vector3(x, 1.32f, -3.93f);
+            wheel.localPosition = WheelCentre(side);
+            // The turk's head knot marks the spoke that is up when the rudder is amidships.
+            var knot = new PartsMesh();
+            knot.Tube(Rim(Mathf.PI * 0.46f), Rim(Mathf.PI * 0.54f), 0.034f, 8);
+            Add("Wheel mark", knot, new Color(0.95f, 0.85f, 0.5f)).SetParent(wheel, false);
             return wheel;
         }
 

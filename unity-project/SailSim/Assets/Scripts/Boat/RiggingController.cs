@@ -23,9 +23,6 @@ namespace SailSim.Boat
             SailSelection.StormJib
         };
 
-        // Its windward sheet holds it about 43 degrees out. Any further and it stands edge-on, without turning the bow.
-        private const float FurthestBackedHeadsail = 0.5f;
-
         [Header("Harbor Loadout")]
         [SerializeField] private HarborLoadoutConfig harborLoadout = new HarborLoadoutConfig();
 
@@ -66,6 +63,10 @@ namespace SailSim.Boat
         /// <summary>True when the triggers control the throttle instead of a sheet.</summary>
         public bool ThrottleSelected { get; private set; }
         public bool AnchorDeployed => anchorDeployed;
+        /// <summary>The boom is tied down with a preventer, on whichever side it is.</summary>
+        public bool MainsailSecured { get; private set; }
+        /// <summary>The headsail is held on its side by both sheets.</summary>
+        public bool HeadsailSecured { get; private set; }
         /// <summary>True while a trigger works the active sheet. Only then can a sail be held against the wind.</summary>
         public bool HandOnSheet { get; set; }
 
@@ -82,6 +83,7 @@ namespace SailSim.Boat
             anchorDeployed = false;
             mainsailTrim = config.InitialMainsailTrim;
             headsailTrim = config.InitialHeadsailTrim;
+            MainsailSecured = HeadsailSecured = false;
 
             if (!harborLoadout.HasSail(activeSheetTarget))
             {
@@ -125,10 +127,22 @@ namespace SailSim.Boat
             }
         }
 
-        public void ReleaseBackedSails()
+        /// <summary>Makes the active sail fast where it is, also against the wind, or lets it go again.</summary>
+        public void ToggleSecured()
         {
-            mainsailTrim = Mathf.Abs(mainsailTrim);
-            headsailTrim = Mathf.Abs(headsailTrim);
+            if (ThrottleSelected) return;
+            if (!HarborLoadoutConfig.IsHeadsail(activeSheetTarget)) MainsailSecured = !MainsailSecured;
+            else if (activeSheetTarget == setHeadsail) HeadsailSecured = !HeadsailSecured;
+        }
+
+        /// <summary>
+        /// The wind now blows over the other side. A sail that was held to windward is on its normal side, and
+        /// one that is made fast stays where it is, which is now to windward.
+        /// </summary>
+        public void WindCrossed()
+        {
+            mainsailTrim = MainsailSecured ? -mainsailTrim : Mathf.Abs(mainsailTrim);
+            headsailTrim = HeadsailSecured ? -headsailTrim : Mathf.Abs(headsailTrim);
         }
 
         /// <summary>Unless running, the wind takes back every sail that nobody is holding to windward.</summary>
@@ -136,9 +150,8 @@ namespace SailSim.Boat
         {
             bool holding = HandOnSheet && !ThrottleSelected;
             bool head = HarborLoadoutConfig.IsHeadsail(activeSheetTarget);
-            if (!holding || head) mainsailTrim = Mathf.Abs(mainsailTrim);
-            if (!holding || !head) headsailTrim = Mathf.Abs(headsailTrim);
-            headsailTrim = Mathf.Max(headsailTrim, -FurthestBackedHeadsail);
+            if (!MainsailSecured && (!holding || head)) mainsailTrim = Mathf.Abs(mainsailTrim);
+            if (!HeadsailSecured && (!holding || !head)) headsailTrim = Mathf.Abs(headsailTrim);
         }
 
         /// <summary>Hoists or lowers the active sail, or unrolls or furls the genoa.</summary>

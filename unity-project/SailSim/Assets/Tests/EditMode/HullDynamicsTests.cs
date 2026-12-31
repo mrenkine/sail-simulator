@@ -40,5 +40,22 @@ namespace SailSim.Tests.EditMode
             Assert.Greater(HullDynamics.RudderMoment(1f, 3f), 0f);
             Assert.Less(HullDynamics.RudderMoment(1f, -1f), 0f);
         }
+
+        /// <summary>A keelboat turns in about the same circle at any speed.</summary>
+        [Test]
+        public void TurningCircle_IsAboutFourBoatLengthsWideAtAnySpeed([Values(0.5f, 1f, 2f, 3.4f)] float speed)
+        {
+            float rate = 0f;
+            for (int i = 0; i < 6000; i++)
+                rate += (HullDynamics.RudderMoment(1f, speed) + HullDynamics.YawDamping(rate, speed)) / 50000f * 0.02f;
+            Assert.That(2f * speed / rate, Is.InRange(28f, 45f));
+        }
+
+        [Test]
+        public void PropWash_SteersAStoppedBoatOnlyGoingAhead()
+        {
+            Assert.Greater(HullDynamics.PropWashMoment(1f, 3000f), 1000f);
+            Assert.AreEqual(0f, HullDynamics.PropWashMoment(1f, -3000f));
+        }
     }
 }

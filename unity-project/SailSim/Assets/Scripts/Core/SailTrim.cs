@@ -43,6 +43,9 @@ namespace SailSim.Core
         /// <summary>How far out from the centreline the sheet lets the sail go.</summary>
         public static float SheetLimitDeg(float trim) => Mathf.Lerp(ClosestAngleDeg, WidestAngleDeg, trim);
 
+        /// <summary>The sheet that is just tight with the sail at this angle.</summary>
+        public static float TautTrim(float angleDeg) => Mathf.InverseLerp(ClosestAngleDeg, WidestAngleDeg, Mathf.Abs(angleDeg));
+
         /// <summary>
         /// Which side the sails belong on: 1 is port, for wind over the starboard side, and -1 is starboard.
         /// </summary>

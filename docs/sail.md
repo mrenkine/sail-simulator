@@ -24,6 +24,8 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Modo tiempo real:** Consulta e integración de condiciones meteorológicas reales del enclave geográfico seleccionado (intensidad y dirección del viento, estado de la mar/olas, visibilidad, nubosidad y ciclo horario local).  
   * **Modo manual / forzado:** Herramienta de anulación de parámetros ambientales para definir libremente viento, estado del mar, oleaje, precipitaciones y franja horaria.  
   * **Rachas y roles:** El viento sube hasta la racha prevista, afloja y rola unos grados.  
+  * **Mar:** Mar de fondo cruzada con olas cortas de viento, borreguillos, estela y nubes que se mueven.  
+  * **Tripulación y cabos:** Una persona lleva el timón y otra va al cabo que se maniobra: escotas, drizas, enrollador o ancla.  
   * **Día y noche:** Sol, crepúsculo, luna y estrellas según la hora. El barco lleva encendidas sus luces de navegación (o la de fondeo) entre la puesta y la salida del sol.  
 * **Catálogo inicial y físicas (Confirmado):**  
   * **Tipo de embarcación inicial (MVP):** Velero monocasco.  
@@ -33,7 +35,8 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Cámara principal:** Tercera persona.  
   * **Controles con mando Xbox:** Control directo y manual asignando botones dedicados a cada elemento de maniobra (ej. escota, driza, etc.).  
   * **Mapeo base del mando Xbox (Confirmado):**  
-    * **Stick izquierdo:** Timón / caña (babor / estribor).  
+    * **Stick izquierdo:** Gira la rueda del timón (babor / estribor). Se queda donde se deja; pulsando el stick vuelve a la vía.  
+    * **Vista (View):** Hace firme la vela activa donde está, también contra el viento, o la suelta.  
     * **Stick derecho:** Cámara orbital en tercera persona.  
     * **Gatillos (LT / RT):** Cazar / lascar la escota activa (mayor o proa). Manteniendo LT más allá del centro, la vela se acuartela a barlovento; al soltar, el viento la devuelve a sotavento (en popa se queda, a orejas de burro). Con el motor seleccionado: menos / más gas, con parada en punto muerto.  
     * **LB / RB:** Cambiar qué escota o maniobra estás controlando (velas a bordo y, con el motor en marcha, el gas).  

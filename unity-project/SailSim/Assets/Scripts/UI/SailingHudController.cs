@@ -103,7 +103,7 @@ namespace SailSim.UI
             gusts.text = Localization.Format(
                 $"Gusts to {weather.gustSpeedKnots:0} kn", $"Rachas de {weather.gustSpeedKnots:0} kn");
             headingTape.Set(heading);
-            inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, sailInput.RudderInput);
+            inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, physicsEngine.RudderPosition);
             Vector3 position = physicsEngine.transform.position;
             chart.Set(new Vector2(position.x, position.z), heading);
 
@@ -132,10 +132,10 @@ namespace SailSim.UI
             mainsail.text = Localization.SailName(SailSelection.Mainsail) + (reefs == 0 ? "" : "  ·  " +
                 Localization.Pick(reefs == 1 ? "1 reef" : $"{reefs} reefs", reefs == 1 ? "1 rizo" : $"{reefs} rizos"));
             mainHoist.Set(halyard, rigging.MainsailHoist, Percent(rigging.MainsailHoist), mainActive);
-            ShowSheet(mainSheet, mainTelltales, physicsEngine.Mainsail, rigging.MainsailTrim, rigging.MainsailHoist, mainActive);
+            ShowSheet(mainSheet, mainTelltales, physicsEngine.Mainsail, rigging.MainsailTrim, rigging.MainsailHoist, mainActive, rigging.MainsailSecured);
             headsail.text = Localization.SailName(rigging.SetHeadsail);
             headHoist.Set(RiggingController.IsFurling(rigging.SetHeadsail) ? furler : halyard, rigging.HeadsailHoist, Percent(rigging.HeadsailHoist), headActive);
-            ShowSheet(headSheet, headTelltales, physicsEngine.Headsail, rigging.HeadsailTrim, rigging.HeadsailHoist, headActive);
+            ShowSheet(headSheet, headTelltales, physicsEngine.Headsail, rigging.HeadsailTrim, rigging.HeadsailHoist, headActive, rigging.HeadsailSecured);
             engine.text = Localization.Pick("Engine", "Motor");
             throttle.Set(Localization.Pick("Throttle", "Gas"), rigging.EngineThrottle,
                 rigging.EngineEngaged ? Percent(rigging.EngineThrottle) : Localization.Pick("off", "parado"),
@@ -145,12 +145,13 @@ namespace SailSim.UI
                 : Localization.SheetName(rigging.ActiveSheetTarget));
         }
 
-        private void ShowSheet(BarRow sheet, TelltaleRow telltales, SailTrimState sail, float trim, float hoist, bool active)
+        private void ShowSheet(BarRow sheet, TelltaleRow telltales, SailTrimState sail, float trim, float hoist, bool active, bool secured)
         {
             bool toPort = sail.AngleDeg >= 0f;
             string side = toPort ? Localization.Pick("P", "Br") : Localization.Pick("S", "Er");
             sheet.SetSheet(
-                sail.Backed ? Localization.Pick("Backed", "Acuartelada") : Localization.Pick("Eased", "Lascado"),
+                secured ? Localization.Pick("Made fast", "Firme")
+                    : sail.Backed ? Localization.Pick("Backed", "Acuartelada") : Localization.Pick("Eased", "Lascado"),
                 trim, toPort, $"{Percent(trim)} {side}", active);
 
             bool up = hoist > 0.02f;

@@ -33,9 +33,11 @@ namespace SailSim.Core
         private SailAerodynamics sailAerodynamics;
         private HullDynamics hull;
         private Rigidbody body;
+        private AuxiliaryEngine engine;
         private SailAerodynamicState sailState;
         private readonly SailSwing mainSwing = new();
         private readonly SailSwing headSwing = new();
+        private bool goingAmidships;
         private Vector2 backedMain;
         private Vector2 backedHead;
 
@@ -43,6 +45,8 @@ namespace SailSim.Core
         private const float HeadsailLeverMeters = 3f;
         private const float MainsailLeverMeters = -1.5f;
         private const float SailHeightMeters = 6.5f;
+        // Turning the wheel from amidships to hard over takes a little over a second.
+        private const float RudderTravelPerSecond = 0.8f;
         // Further aft than this the wind keeps a sail on whichever side it is, so the boat can run wing on wing.
         private const float WingOnWingDeg = 140f;
 
@@ -54,6 +58,8 @@ namespace SailSim.Core
         /// <summary>The side the sails are blown to: 1 is port and -1 is starboard.</summary>
         public int LeewardSide { get; private set; }
 
+        /// <summary>Where the rudder is, from -1 (port) to 1. It stays there until somebody turns the wheel.</summary>
+        public float RudderPosition { get; private set; }
         public float HeadingDeg => transform.eulerAngles.y;
         public float BoatSpeedOverGroundKnots => boatSpeedOverGroundKnots;
         public float ApparentWindSpeedKnots => apparentWindSpeedKnots;
@@ -67,6 +73,7 @@ namespace SailSim.Core
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            engine = GetComponent<AuxiliaryEngine>();
             hull = new HullDynamics(keelLateralAreaM2, rightingMomentPerDegNm);
             sailAerodynamics = new SailAerodynamics(referenceSailAreaM2, vesselMassKg, rightingMomentPerDegNm, keelLateralAreaM2);
             if (polarJsonAsset != null && !string.IsNullOrWhiteSpace(polarJsonAsset.text))
@@ -155,18 +162,17 @@ namespace SailSim.Core
                 Mainsail = Headsail = SailTrim.Evaluate(0.5f, false, apparentWindAngleDeg, side);
                 return;
             }
-            // Once the wind crosses the boat, a sail held to windward is on its normal side.
-            if (LeewardSide != 0 && side != LeewardSide) riggingController.ReleaseBackedSails();
+            if (LeewardSide != 0 && side != LeewardSide) riggingController.WindCrossed();
             LeewardSide = side;
             if (Mathf.Abs(apparentWindAngleDeg) < WingOnWingDeg) riggingController.LetGoOfBackedSails();
-            Mainsail = Swing(mainSwing, riggingController.MainsailTrim, riggingController.MainsailBacked, out float boomSpeed);
-            Headsail = Swing(headSwing, riggingController.HeadsailTrim, riggingController.HeadsailBacked, out _);
+            Mainsail = Swing(mainSwing, riggingController.MainsailTrim, riggingController.MainsailBacked, riggingController.MainsailSecured, out float boomSpeed);
+            Headsail = Swing(headSwing, riggingController.HeadsailTrim, riggingController.HeadsailBacked, riggingController.HeadsailSecured, out _);
             if (boomSpeed > 0f) BoomStopped?.Invoke(boomSpeed);
         }
 
-        private SailTrimState Swing(SailSwing sail, float trim, bool backed, out float stoppedAt) => sail.Step(
+        private SailTrimState Swing(SailSwing sail, float trim, bool backed, bool held, out float stoppedAt) => sail.Step(
             Time.fixedDeltaTime, SailTrim.Evaluate(trim, backed, apparentWindAngleDeg, LeewardSide),
-            SailTrim.SheetLimitDeg(trim), apparentWindSpeedKnots, apparentWindAngleDeg, LeewardSide, out stoppedAt);
+            SailTrim.SheetLimitDeg(trim), apparentWindSpeedKnots, apparentWindAngleDeg, LeewardSide, held, out stoppedAt);
 
         private Vector2 BackedForce(SailTrimState sail, float areaRatio, float trim) => sail.Backed
             ? SailTrim.BackedForce(
@@ -197,8 +203,29 @@ namespace SailSim.Core
             body.AddTorque(forward * (-backed.x * SailHeightMeters * HullDynamics.HeeledSailFactor(heelAngleDeg)));
             body.AddTorque(Vector3.up * (backedHead.x * HeadsailLeverMeters + backedMain.x * MainsailLeverMeters));
 
-            float rudder = sailInput != null ? sailInput.RudderInput : 0f;
-            body.AddTorque(Vector3.up * HullDynamics.RudderMoment(rudder, forwardSpeed));
+            Steer(forward, starboard, forwardSpeed);
+        }
+
+        private void Update()
+        {
+            if (sailInput == null) return;
+            float helm = sailInput.RudderInput, step = RudderTravelPerSecond * Time.deltaTime;
+            if (sailInput.AmidshipsPressed) goingAmidships = true;
+            else if (helm != 0f) goingAmidships = false;
+            if (helm != 0f) RudderPosition = Mathf.Clamp(RudderPosition + helm * step, -1f, 1f);
+            // Let go very close to the middle and it settles there.
+            else if (goingAmidships || Mathf.Abs(RudderPosition) < 0.03f) RudderPosition = Mathf.MoveTowards(RudderPosition, 0f, step);
+            if (RudderPosition == 0f) goingAmidships = false;
+        }
+
+        private void Steer(Vector3 forward, Vector3 starboard, float forwardSpeed)
+        {
+            float moment = HullDynamics.RudderMoment(RudderPosition, forwardSpeed) +
+                           HullDynamics.PropWashMoment(RudderPosition, engine != null ? engine.ThrustNewtons : 0f);
+            body.AddTorque(Vector3.up * (moment + HullDynamics.YawDamping(body.angularVelocity.y, forwardSpeed)));
+            // The rudder turns the bow by pushing the stern the other way.
+            body.AddForce(starboard * (-moment / HullDynamics.RudderLeverMeters) +
+                          forward * HullDynamics.RudderDrag(RudderPosition, forwardSpeed));
         }
     }
 }

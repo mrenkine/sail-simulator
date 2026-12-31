@@ -1,3 +1,4 @@
+using SailSim.Core;
 using SailSim.Input;
 using UnityEngine;
 
@@ -12,13 +13,14 @@ namespace SailSim.Boat
         [SerializeField] private float sheetSpeedPerSecond = 0.4f;
         [Tooltip("The wind helps to run the sheet out.")]
         [SerializeField] private float easeSpeedPerSecond = 0.8f;
-        [Tooltip("Pause amidships, so that it is easy to stop there.")]
-        [SerializeField] private float centrePauseSeconds = 0.35f;
+        [SerializeField] private float slackSpeedPerSecond = 3f;
         [SerializeField] private float halyardSpeedPerSecond = 0.25f;
         [SerializeField] private float throttleSpeedPerSecond = 0.5f;
 
         private bool heldAtNeutral;
-        private float centrePause;
+        private PhysicsEngine boat;
+
+        private void Awake() => boat = GetComponent<PhysicsEngine>();
 
         private void Update()
         {
@@ -28,6 +30,7 @@ namespace SailSim.Boat
             if (sailInput.ReefStep != 0) rigging.SetReefLevel(rigging.ReefLevel + sailInput.ReefStep);
             if (sailInput.EnginePressed) rigging.ToggleEngine();
             if (sailInput.AnchorPressed) rigging.ToggleAnchor();
+            if (sailInput.SecurePressed) rigging.ToggleSecured();
             AdjustWithTriggers(sailInput.SheetTrimDelta);
             rigging.AdjustHalyard(sailInput.HalyardDelta * halyardSpeedPerSecond * Time.deltaTime);
 
@@ -43,7 +46,6 @@ namespace SailSim.Boat
             if (idle)
             {
                 heldAtNeutral = false;
-                centrePause = 0f;
             }
             else if (rigging.ThrottleSelected) AdjustThrottle(trigger);
             else AdjustSheet(trigger);
@@ -63,24 +65,21 @@ namespace SailSim.Boat
             rigging.AdjustThrottle(after - before);
         }
 
-        /// <summary>Hauls or eases the sheet. Hauling on past the centre pushes the sail out to windward.</summary>
+        /// <summary>
+        /// Hauls or eases the sheet. Hauling on past the centre pushes the sail out to windward. Rope that the
+        /// sail isn't pulling on comes in at once, so the sail always answers the trigger.
+        /// </summary>
         private void AdjustSheet(float trigger)
         {
-            if (trigger > 0f) centrePause = 0f;
-            if (centrePause > 0f)
+            float position = rigging.ActiveSheetPosition;
+            float change = trigger * (trigger > 0f ? easeSpeedPerSecond : sheetSpeedPerSecond) * Time.deltaTime;
+            if (trigger < 0f && boat != null)
             {
-                centrePause -= Time.deltaTime;
-                return;
+                bool head = HarborLoadoutConfig.IsHeadsail(rigging.ActiveSheetTarget);
+                float slack = position - SailTrim.TautTrim((head ? boat.Headsail : boat.Mainsail).AngleDeg);
+                if (slack > 0.01f) change = -Mathf.Min(slack, slackSpeedPerSecond * -trigger * Time.deltaTime);
             }
-            float before = rigging.ActiveSheetPosition;
-            float speed = trigger > 0f ? easeSpeedPerSecond : sheetSpeedPerSecond;
-            float after = before + trigger * speed * Time.deltaTime;
-            if (before > 0f && after <= 0f)
-            {
-                after = 0f;
-                centrePause = centrePauseSeconds;
-            }
-            rigging.AdjustActiveSheet(after - before);
+            rigging.AdjustActiveSheet(change);
         }
     }
 }

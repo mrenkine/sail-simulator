@@ -48,7 +48,12 @@ namespace SailSim.Boat
                 }
             }
 
-            body.angularDamping = submergedCount > 0 ? waterAngularDrag : 0.05f;
+            // Only pitching and rolling. HullDynamics works out how the water resists turning.
+            body.angularDamping = 0f;
+            if (submergedCount == 0) return;
+            Vector3 rate = transform.InverseTransformDirection(body.angularVelocity);
+            Vector3 inertia = body.inertiaTensor;
+            body.AddRelativeTorque(-waterAngularDrag * new Vector3(rate.x * inertia.x, 0f, rate.z * inertia.z));
         }
     }
 }
