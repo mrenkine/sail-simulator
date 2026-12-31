@@ -8,7 +8,9 @@ namespace SailSim.Environment
     public sealed class DayNight : MonoBehaviour
     {
         private const int StarCount = 700;
-        private const float StarDistance = 1800f;
+        private const float StarDistance = 11000f;
+
+        private static readonly int NightLightsId = Shader.PropertyToID("_NightLights");
 
         [SerializeField] private WeatherProvider weatherProvider;
         [SerializeField] private Light sun;
@@ -85,6 +87,7 @@ namespace SailSim.Environment
             float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-11f, 12f, height));
             float dark = 1f - Mathf.InverseLerp(-10f, -2f, height);
 
+            Shader.SetGlobalFloat(NightLightsId, Mathf.InverseLerp(1f, -4f, height));
             sun.transform.rotation = Quaternion.LookRotation(-toSun);
             sun.intensity = Mathf.InverseLerp(-1f, 14f, height) * 1.05f * (1f - 0.7f * clouds);
             sun.color = Color.Lerp(new Color(1f, 0.5f, 0.24f), new Color(1f, 0.96f, 0.87f), Mathf.InverseLerp(0f, 22f, height));
@@ -142,6 +145,7 @@ namespace SailSim.Environment
                 var direction = new Vector3(Mathf.Cos(around) * flat, up, Mathf.Sin(around) * flat);
                 // Few bright stars and many faint ones.
                 float size = 0.9f + 1.9f * Mathf.Pow((float)random.NextDouble(), 5f);
+                size *= StarDistance / 1800f;
                 Vector3 right = Vector3.Cross(Vector3.up, direction).normalized * size;
                 Vector3 above = Vector3.Cross(direction, right);
                 Vector3 centre = direction * StarDistance;

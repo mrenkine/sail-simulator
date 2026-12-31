@@ -44,6 +44,16 @@ namespace SailSim.Boat
 
         public HarborLoadoutConfig Clone() => (HarborLoadoutConfig)MemberwiseClone();
 
+        /// <summary>With the sails down, ready to leave a berth under engine.</summary>
+        public HarborLoadoutConfig WithSailsDown()
+        {
+            HarborLoadoutConfig copy = Clone();
+            copy.initialMainsailHoist = copy.initialHeadsailHoist = 0f;
+            // Nothing should swing over the pontoon.
+            copy.initialMainsailTrim = 0.05f;
+            return copy;
+        }
+
         public void SetSail(SailSelection sail, bool onBoard)
         {
             switch (sail)

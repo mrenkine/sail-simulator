@@ -16,6 +16,9 @@ namespace SailSim.UI
         private const float MarginX = 96f;
         private const float MarginY = 54f;
         private const float ShallowMarginMeters = 1f;
+        // Slower than this is a gentle touch of the fenders.
+        private const float HardBumpSpeed = 0.5f;
+        private const float BumpShownSeconds = 2.5f;
 
         [SerializeField] private PhysicsEngine physicsEngine;
         [SerializeField] private RiggingController rigging;
@@ -25,6 +28,9 @@ namespace SailSim.UI
         [SerializeField] private WeatherProvider weatherProvider;
         [SerializeField] private BathymetryLoader bathymetry;
         [SerializeField] private Seamarks seamarks;
+        [SerializeField] private Harbour harbour;
+        [SerializeField] private Mooring mooring;
+        [SerializeField] private HullContact hullContact;
 
         private VisualElement root;
         private WindDial windDial;
@@ -32,6 +38,7 @@ namespace SailSim.UI
         private Inclinometer inclinometer;
         private ChartView chart;
         private Texture2D chartTexture;
+        private Vector2 chartPosition;
         private Label apparentWind, trueWind, depthTitle, depth, speedTitle, speed, warnings;
         private Label mainsail, headsail, engine, triggers;
         private BarRow mainHoist, mainSheet, headHoist, headSheet, throttle;
@@ -64,7 +71,7 @@ namespace SailSim.UI
             Place(BuildNumber(out speedTitle, out speed), left: MarginX, bottom: MarginY);
             Place(BuildNumber(out depthTitle, out depth), left: MarginX, bottom: MarginY + 110f);
             Place(inclinometer = new Inclinometer(), left: 960f - 230f, bottom: MarginY);
-            Place(chart = new ChartView(chartTexture, grid, seamarks.Marks), right: MarginX, bottom: MarginY);
+            Place(chart = new ChartView(chartTexture, grid, seamarks.Marks, harbour.Data), right: MarginX, bottom: MarginY);
         }
 
         private void OnDestroy()
@@ -105,7 +112,8 @@ namespace SailSim.UI
             headingTape.Set(heading);
             inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, physicsEngine.RudderPosition);
             Vector3 position = physicsEngine.transform.position;
-            chart.Set(new Vector2(position.x, position.z), heading);
+            chartPosition = new Vector2(position.x, position.z);
+            chart.Set(chartPosition, heading);
 
             speedTitle.text = Localization.Pick("SPEED", "VELOCIDAD");
             speed.text = Number(physicsEngine.BoatSpeedOverGroundKnots) + " kn";
@@ -172,8 +180,10 @@ namespace SailSim.UI
             string text = "";
             if (grounding.IsAground) text += Localization.Pick("AGROUND\n", "VARADO\n");
             if (physicsEngine.AccidentalJibeRisk) text += Localization.Pick("GYBE RISK\n", "RIESGO DE TRASLUCHADA\n");
+            if (hullContact.LastBumpSpeed > HardBumpSpeed && Time.time - hullContact.LastBumpTime < BumpShownSeconds)
+                text += Localization.Pick("COLLISION\n", "GOLPE\n");
             danger = text != "" || anchor.State is AnchorState.Dragging or AnchorState.Hanging;
-            return text + anchor.State switch
+            return text + MooringText() + anchor.State switch
             {
                 AnchorState.Holding => Localization.Pick("Anchor holding", "Fondeado"),
                 AnchorState.Dragging => Localization.Pick("ANCHOR DRAGGING", "GARREANDO"),
@@ -184,6 +194,16 @@ namespace SailSim.UI
                 AnchorState.Hanging => Localization.Pick("Anchor off the bottom", "El ancla no toca fondo"),
                 _ => ""
             };
+        }
+
+        private string MooringText()
+        {
+            if (mooring.IsMoored) return Localization.Pick("Moored  ·  Menu: cast off\n", "Amarrado  ·  Menú: soltar amarras\n");
+            if (mooring.CanMoor && harbour.IsInside(chartPosition))
+                return Localization.Pick("Menu: make fast to the pontoon\n", "Menú: amarrar al pantalán\n");
+            return mooring.JustRefused
+                ? Localization.Pick("To moor, lie slowly alongside a pontoon\n", "Para amarrar, abarlóate despacio a un pantalán\n")
+                : "";
         }
 
         private static string Wind(float knots, float angleDeg)

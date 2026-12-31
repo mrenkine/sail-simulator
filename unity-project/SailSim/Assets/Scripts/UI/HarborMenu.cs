@@ -8,8 +8,8 @@ using UnityEngine;
 namespace SailSim.UI
 {
     /// <summary>
-    /// Controller menu for the port and the weather. Sails and equipment only take effect when casting
-    /// off from port, which puts the boat back at its start. Weather can also be changed while sailing.
+    /// Controller menu for the port and the weather. Sails and equipment only take effect when going
+    /// aboard, which puts the boat back at its start. Weather can also be changed while sailing.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class HarborMenu : MonoBehaviour
@@ -29,6 +29,7 @@ namespace SailSim.UI
         [SerializeField] private HarborLoadoutConfig loadout = new HarborLoadoutConfig();
 
         private readonly List<Row> rows = new List<Row>();
+        private Mooring mooring;
         private Vector3 startPosition;
         private Quaternion startRotation;
         private int selected;
@@ -37,13 +38,20 @@ namespace SailSim.UI
         public bool IsOpen { get; private set; }
         public bool HasSailed { get; private set; }
         public HarborLoadoutConfig Loadout => loadout;
+        /// <summary>Start tied up in port with the sails down, instead of already sailing in open water.</summary>
+        public bool StartAtBerth { get; set; } = true;
 
         private void Awake()
         {
+            mooring = boat.GetComponent<Mooring>();
             startPosition = boat.position;
             startRotation = boat.rotation;
 
-            rows.Add(new Row(() => Localization.Pick("Cast off from port", "Soltar amarras"), _ => CastOff()));
+            rows.Add(new Row(() => Localization.Pick("Go aboard", "Embarcar"), _ => GoAboard()));
+            rows.Add(new Row(() => $"{Localization.Pick("Start", "Salida")}: " + (StartAtBerth
+                    ? Localization.Pick("berth in Torredembarra", "amarre en Torredembarra")
+                    : Localization.Pick("open water, sails up", "mar abierto, a vela")),
+                _ => StartAtBerth = !StartAtBerth));
             foreach (SailSelection sail in Enum.GetValues(typeof(SailSelection)))
             {
                 rows.Add(new Row(
@@ -107,7 +115,7 @@ namespace SailSim.UI
 
             selected = (selected - sailInput.HalyardStep + rows.Count) % rows.Count;
             if (sailInput.EnginePressed) rows[selected].Change(1);
-            // Left and right only change values, so they can't cast off by accident.
+            // Left and right only change values, so they can't leave the menu by accident.
             else if (selected != 0 && sailInput.ReefStep != 0) rows[selected].Change(-sailInput.ReefStep);
         }
 
@@ -126,13 +134,18 @@ namespace SailSim.UI
             Time.timeScale = 1f;
         }
 
-        public void CastOff()
+        public void GoAboard()
         {
-            rigging.ApplyHarborLoadout(loadout.Clone());
-            boat.position = startPosition;
-            boat.rotation = startRotation;
+            rigging.ApplyHarborLoadout(StartAtBerth ? loadout.WithSailsDown() : loadout.Clone());
+            mooring.Reset();
             boat.linearVelocity = Vector3.zero;
             boat.angularVelocity = Vector3.zero;
+            if (StartAtBerth) mooring.PlaceInBerth();
+            else
+            {
+                boat.position = startPosition;
+                boat.rotation = startRotation;
+            }
             HasSailed = true;
             Close();
         }
@@ -200,8 +213,8 @@ namespace SailSim.UI
                 "\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
             if (HasSailed) text.Append(Localization.Pick("\nY: back to sailing", "\nY: seguir navegando"));
             text.Append(Localization.Pick(
-                "\n\nDepths: ICGC (CC BY 4.0)\nLights: © OpenStreetMap contributors (ODbL)\nWeather: Open-Meteo (CC BY 4.0)\nNot for navigation.\nVersion ",
-                "\n\nProfundidades: ICGC (CC BY 4.0)\nLuces: © colaboradores de OpenStreetMap (ODbL)\nMeteo: Open-Meteo (CC BY 4.0)\nNo apto para la navegación real.\nVersión "));
+                "\n\nDepths: ICGC (CC BY 4.0)\nHarbour, town and lights: © OpenStreetMap contributors (ODbL)\nHills: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   and © Airbus Defence and Space GmbH 2014-2018, provided under\n   COPERNICUS by the European Union and ESA; all rights reserved\nWeather: Open-Meteo (CC BY 4.0)\nNot for navigation.\nVersion ",
+                "\n\nProfundidades: ICGC (CC BY 4.0)\nPuerto, pueblo y luces: © colaboradores de OpenStreetMap (ODbL)\nRelieve: producido con Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   y © Airbus Defence and Space GmbH 2014-2018, facilitado por\n   COPERNICUS (Unión Europea y ESA); todos los derechos reservados\nMeteo: Open-Meteo (CC BY 4.0)\nNo apto para la navegación real.\nVersión "));
             return text.Append(Application.version).ToString();
         }
 
@@ -211,13 +224,14 @@ namespace SailSim.UI
             "Right stick: camera\n" +
             "LT / RT: trim in / ease the sheet\n" +
             "   keep LT held: push the sail to windward\n" +
-            "View: make the sail fast where it is / let it go\n" +
             "   or less / more throttle\n" +
+            "View: make the sail fast where it is / let it go\n" +
             "LB / RB: choose a sheet or the throttle\n" +
             "D-pad up / down: hoist / lower, or unroll / furl\n" +
             "D-pad left / right: take in / shake out a reef\n" +
             "A: start / stop the engine\n" +
             "B: drop / weigh anchor\n" +
+            "Menu: make fast to the pontoon / cast off\n" +
             "X: camera zoom\n" +
             "Y: port and weather menu",
             "<b>CONTROLES</b>\n\n" +
@@ -225,14 +239,15 @@ namespace SailSim.UI
             "Stick derecho: cámara\n" +
             "LT / RT: cazar / lascar la escota\n" +
             "   mantener LT: acuartelar a barlovento\n" +
-            "Vista: hacer firme la vela donde está / soltarla\n" +
             "   o menos / más gas\n" +
+            "Vista: hacer firme la vela donde está / soltarla\n" +
             "LB / RB: elegir escota o gas\n" +
             "Cruceta arriba / abajo: izar / arriar la driza,\n" +
             "   o desenrollar / enrollar la génova\n" +
             "Cruceta izq. / der.: tomar / largar un rizo\n" +
             "A: arrancar / parar el motor\n" +
             "B: fondear / levar el ancla\n" +
+            "Menú: amarrar al pantalán / soltar amarras\n" +
             "X: zoom de la cámara\n" +
             "Y: menú de puerto y meteo");
     }

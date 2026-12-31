@@ -3,11 +3,82 @@ using UnityEngine;
 
 namespace SailSim.Boat
 {
-    /// <summary>Collects shapes of one colour into a single mesh.</summary>
+    /// <summary>
+    /// Collects shapes into a single mesh. Each shape takes the place and the colour that are set when it is added;
+    /// the colour only shows with a material that uses SailSim/Land.
+    /// </summary>
     public sealed class PartsMesh
     {
         private readonly List<Vector3> vertices = new();
         private readonly List<int> triangles = new();
+        private readonly List<Color32> colors = new();
+        private readonly List<Vector4> details = new();
+        private Matrix4x4 place = Matrix4x4.identity;
+        private Color32 color = new(255, 255, 255, 255);
+        private Vector4 detail;
+
+        public int VertexCount => vertices.Count;
+
+        /// <summary>Where the next shapes go.</summary>
+        public Matrix4x4 Place { get => place; set { Settle(); place = value; } }
+
+        public Color32 Color { get => color; set { Settle(); color = value; } }
+
+        /// <summary>For SailSim/Land. Z makes lamps (-1) or windows (above 0, a different number for each building), and w makes it bob on the water.</summary>
+        public Vector4 Detail { get => detail; set { Settle(); detail = value; } }
+
+        /// <summary>Applies the current place and colour to what was added since they were set.</summary>
+        private void Settle()
+        {
+            for (int i = colors.Count; i < vertices.Count; i++)
+            {
+                vertices[i] = place.MultiplyPoint3x4(vertices[i]);
+                colors.Add(color);
+                details.Add(detail);
+            }
+        }
+
+        /// <summary>An upright wall whose outside is on the right when going from a to b. Windows are counted in whole numbers.</summary>
+        public void Wall(Vector2 a, Vector2 b, float bottom, float top, float windowsAcross, float windowsUp)
+        {
+            int start = vertices.Count;
+            Face(new Vector3(a.x, bottom, a.y), new Vector3(a.x, top, a.y), new Vector3(b.x, top, b.y), new Vector3(b.x, bottom, b.y));
+            Settle();
+            details[start + 1] += new Vector4(0f, windowsUp);
+            details[start + 2] += new Vector4(windowsAcross, windowsUp);
+            details[start + 3] += new Vector4(windowsAcross, 0f);
+        }
+
+        /// <summary>Flat triangles, given clockwise as seen from their front.</summary>
+        public void Triangles(params Vector3[] corners)
+        {
+            for (int i = 0; i < corners.Length; i++) triangles.Add(vertices.Count + i);
+            vertices.AddRange(corners);
+        }
+
+        /// <summary>A rounded lump with few faces, for plants.</summary>
+        public void Lump(Vector3 centre, float radius, float height)
+        {
+            const int sides = 6;
+            int start = vertices.Count;
+            vertices.Add(centre + Vector3.up * (height * 0.5f));
+            for (int ring = 0; ring < 2; ring++)
+                for (int i = 0; i < sides; i++)
+                {
+                    float angle = (i + ring * 0.5f) * Mathf.PI * 2f / sides;
+                    float wide = ring == 0 ? radius * 0.75f : radius;
+                    vertices.Add(centre + new Vector3(Mathf.Cos(angle) * wide, height * (ring == 0 ? 0.25f : -0.2f), Mathf.Sin(angle) * wide));
+                }
+            vertices.Add(centre + Vector3.down * (height * 0.5f));
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides, a = start + 1 + i, b = start + 1 + next, c = a + sides, d = b + sides;
+                Triangle(start, b, a, false);
+                Triangle(a, b, c, false);
+                Triangle(b, d, c, false);
+                Triangle(start + 13, c, d, false);
+            }
+        }
 
         /// <summary>A smooth surface through rows of points. Its front is on the left when looking along a row with the next row up.</summary>
         public void Surface(IReadOnlyList<Vector3[]> rows, bool flip = false)
@@ -106,8 +177,12 @@ namespace SailSim.Boat
 
         public Mesh Build(string meshName)
         {
+            Settle();
             var mesh = new Mesh { name = meshName };
+            if (vertices.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             mesh.SetVertices(vertices);
+            mesh.SetColors(colors);
+            mesh.SetUVs(0, details);
             mesh.SetTriangles(triangles, 0);
             mesh.RecalculateNormals();
             return mesh;

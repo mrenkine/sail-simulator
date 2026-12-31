@@ -48,6 +48,26 @@ namespace SailSim.Environment
         private Vector4 builtFor = new(-1f, 0f, 0f, 0f);
         private float builtForWindFrom;
         private float rippleDrift;
+        private ShelterMap shelter;
+
+        /// <summary>Where harbour walls keep the waves out. None means open sea everywhere.</summary>
+        public ShelterMap Shelter
+        {
+            get => shelter;
+            set
+            {
+                shelter = value;
+                if (value != null) value.ShowToShaders();
+                else ShelterMap.ShowNone();
+            }
+        }
+
+        private void Awake()
+        {
+            if (shelter == null) ShelterMap.ShowNone();
+        }
+
+        private void OnDestroy() => shelter?.Dispose();
 
         private void Update()
         {
@@ -75,13 +95,13 @@ namespace SailSim.Environment
         public float SampleHeight(Vector3 worldPosition)
         {
             Refresh();
-            float height = baseWaterLevelY;
+            float height = 0f;
             foreach (Wave wave in waves)
             {
                 float phase = wave.WaveNumber * (wave.Direction.x * worldPosition.x + wave.Direction.y * worldPosition.z) - Phase(wave);
                 height += wave.Amplitude * (Mathf.Sin(phase) - 0.5f * wave.Amplitude * wave.WaveNumber * Mathf.Cos(2f * phase));
             }
-            return height;
+            return baseWaterLevelY + height * (shelter?.Sample(new Vector2(worldPosition.x, worldPosition.z)) ?? 1f);
         }
 
         private static float Phase(Wave wave) =>

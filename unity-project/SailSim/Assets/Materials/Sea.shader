@@ -79,7 +79,7 @@ Shader "SailSim/Sea"
                 float2 r2 = tex2D(_SeaNoise, (p.yx - drift.yx * 0.45 + across * _SeaWind.w * 0.1) / 7.3).gr * 2 - 1;
                 float2 r3 = tex2D(_SeaNoise, (p - drift * 0.25) / 2.1).rg * 2 - 1;
                 float patches = tex2D(_SeaNoise, (p - drift * 1.4) / 210.0).a;
-                float strength = (0.12 + 0.5 * breeze) * lerp(0.6, 1.35, patches);
+                float strength = (0.12 + 0.5 * breeze) * lerp(0.6, 1.35, patches) * lerp(0.45, 1, SeaShelter(p));
                 float2 slope = wave.xy + (r1 * 0.35 + r2 * 0.4 + r3 * 0.35) * strength;
                 float3 normal = normalize(float3(-slope.x, 1, -slope.y));
 
