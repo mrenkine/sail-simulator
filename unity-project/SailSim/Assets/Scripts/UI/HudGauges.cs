@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using SailSim.Core;
 using SailSim.World;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -223,16 +224,66 @@ namespace SailSim.UI
         }
     }
 
-    /// <summary>Heel with the boat seen from behind, and the rudder underneath.</summary>
+    /// <summary>Which way the rudder turns the boat and by how much, with the autopilot underneath.</summary>
+    public sealed class RudderGauge : Gauge
+    {
+        private static readonly Color Green = new(0.3f, 0.9f, 0.45f);
+        private const float Middle = 230f, ScaleY = 48f, HalfScale = 190f;
+        private readonly Label title, value, autopilot;
+        private float rudder;
+
+        public RudderGauge() : base(460f, 104f)
+        {
+            title = AddLabel(19f, Muted, 130f);
+            title.style.unityTextAlign = TextAnchor.MiddleLeft;
+            Center(title, new Vector2(85f, 18f));
+            value = AddLabel(24f, Text, 180f);
+            Center(value, new Vector2(Middle, 18f));
+            autopilot = AddLabel(20f, Muted, 440f);
+            Center(autopilot, new Vector2(Middle, 87f));
+        }
+
+        /// <summary>Rudder goes from -1, hard to port, to 1.</summary>
+        public void Set(float rudderPosition, string autopilotText, Color autopilotColor)
+        {
+            rudder = rudderPosition;
+            int degrees = Mathf.RoundToInt(Mathf.Abs(rudder) * HullDynamics.RudderMaxDeg);
+            title.text = Localization.Pick("RUDDER", "TIMÓN");
+            value.text = degrees == 0 ? Localization.Pick("amidships", "a la vía")
+                : $"{degrees}° " + (rudder < 0f ? Localization.Pick("port", "babor") : Localization.Pick("starboard", "estribor"));
+            value.style.color = degrees == 0 ? Text : rudder < 0f ? Red : Green;
+            autopilot.text = autopilotText;
+            autopilot.style.color = autopilotColor;
+            MarkDirtyRepaint();
+        }
+
+        protected override void Draw(Painter2D p)
+        {
+            Panels(p, Width, Height);
+            var centre = new Vector2(Middle, ScaleY);
+            Line(p, centre + Vector2.left * HalfScale, centre + Vector2.right * HalfScale, new Color(Muted.r, Muted.g, Muted.b, 0.35f), 10f);
+            Color side = rudder < 0f ? Red : Green;
+            Vector2 tip = centre + Vector2.right * (rudder * HalfScale);
+            Line(p, centre, tip, side, 10f);
+            for (int a = -30; a <= 30; a += 10)
+            {
+                Vector2 at = centre + Vector2.right * (a / HullDynamics.RudderMaxDeg * HalfScale);
+                Line(p, at + Vector2.up * (a == 0 ? 12f : 8f), at + Vector2.down * (a == 0 ? 12f : 8f), a == 0 ? Text : Muted, a == 0 ? 3f : 2f);
+            }
+            Shape(p, Text, Text, tip + Vector2.up * 5f, tip + new Vector2(-9f, 20f), tip + new Vector2(9f, 20f));
+        }
+    }
+
+    /// <summary>Heel with the boat seen from behind.</summary>
     public sealed class Inclinometer : Gauge
     {
         private static readonly Vector2 Pivot = new(230f, 18f);
         private const float Radius = 98f;
         private readonly Label caption;
         private readonly Label leeway;
-        private float heel, rudder;
+        private float heel;
 
-        public Inclinometer() : base(460f, 178f)
+        public Inclinometer() : base(460f, 154f)
         {
             foreach (int mark in new[] { -45, -30, -15, 0, 15, 30, 45 })
             {
@@ -247,11 +298,10 @@ namespace SailSim.UI
             caption.style.height = leeway.style.height = 60f;
         }
 
-        /// <summary>Heel is positive to port and rudder is positive to starboard.</summary>
-        public void Set(float heelDeg, float leewayDeg, float rudderInput)
+        /// <summary>Heel is positive to port.</summary>
+        public void Set(float heelDeg, float leewayDeg)
         {
             heel = heelDeg;
-            rudder = rudderInput;
             caption.text = Localization.Pick("Heel", "Escora") + $"\n<b>{Mathf.Abs(heelDeg):0}°</b>";
             leeway.text = Localization.Pick("Leeway", "Abatimiento") + $"\n<b>{Mathf.Abs(leewayDeg):0}°</b>";
             MarkDirtyRepaint();
@@ -272,11 +322,6 @@ namespace SailSim.UI
             Line(p, deck, deck + up * 44f, Text, 3f);
             Line(p, deck, keel, color, 4f);
             Shape(p, Text, Text, deck + right * 26f, deck + right * 14f - up * 17f, deck - right * 14f - up * 17f, deck - right * 26f);
-
-            var center = new Vector2(Width * 0.5f, Height - 14f);
-            Line(p, center + Vector2.left * 120f, center + Vector2.right * 120f, new Color(Muted.r, Muted.g, Muted.b, 0.4f), 4f);
-            Line(p, center + Vector2.up * 8f, center + Vector2.down * 8f, Muted, 2f);
-            Line(p, center, center + Vector2.right * (rudder * 120f), rudder < 0f ? Red : new Color(0.3f, 0.9f, 0.45f), 8f);
         }
     }
 

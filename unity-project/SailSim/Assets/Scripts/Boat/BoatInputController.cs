@@ -34,9 +34,16 @@ namespace SailSim.Boat
             if (sailInput.SheetCycleStep != 0) rigging.CycleSheetTarget(sailInput.SheetCycleStep);
             if (sailInput.ReefStep != 0) rigging.SetReefLevel(rigging.ReefLevel + sailInput.ReefStep);
             if (sailInput.EnginePressed) rigging.ToggleEngine();
-            if (sailInput.AnchorPressed) rigging.ToggleAnchor();
+            if (sailInput.AnchorPressed)
+            {
+                rigging.ToggleAnchor();
+                if (rigging.AnchorDeployed) boat.Autopilot.Disengage();
+            }
             if (sailInput.SecurePressed) rigging.ToggleSecured();
             if (sailInput.MooringPressed && mooring != null) mooring.Toggle();
+            // There is no course to keep while the boat is tied up.
+            if (mooring != null && mooring.IsMoored) boat.Autopilot.Disengage();
+            else if (sailInput.AutopilotPressed) boat.CycleAutopilot();
             AdjustWithTriggers(sailInput.SheetTrimDelta);
             rigging.AdjustHalyard(sailInput.HalyardDelta * halyardSpeedPerSecond * Time.deltaTime);
 

@@ -27,6 +27,8 @@ namespace SailSim.Input
         public int SheetCycleStep { get; private set; }
         /// <summary>Pressing the left stick brings the rudder amidships.</summary>
         public bool AmidshipsPressed { get; private set; }
+        /// <summary>Pressing the right stick goes through the autopilot's modes.</summary>
+        public bool AutopilotPressed { get; private set; }
         public bool EnginePressed { get; private set; }
         public bool AnchorPressed { get; private set; }
         public bool ViewPressed { get; private set; }
@@ -58,6 +60,7 @@ namespace SailSim.Input
             ReefStep = Axis(pad.dpad.left.wasPressedThisFrame, pad.dpad.right.wasPressedThisFrame);
             SheetCycleStep = Axis(pad.rightShoulder.wasPressedThisFrame, pad.leftShoulder.wasPressedThisFrame);
             AmidshipsPressed = pad.leftStickButton.wasPressedThisFrame;
+            AutopilotPressed = pad.rightStickButton.wasPressedThisFrame;
             EnginePressed = pad.buttonSouth.wasPressedThisFrame;
             AnchorPressed = pad.buttonEast.wasPressedThisFrame;
             ViewPressed = pad.buttonWest.wasPressedThisFrame;
@@ -82,7 +85,7 @@ namespace SailSim.Input
             RudderInput = SheetTrimDelta = HalyardDelta = 0f;
             CameraOrbitDelta = Vector2.zero;
             HalyardStep = ReefStep = SheetCycleStep = 0;
-            AmidshipsPressed = EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = MooringPressed = false;
+            AmidshipsPressed = AutopilotPressed = EnginePressed = AnchorPressed = ViewPressed = MenuPressed = SecurePressed = MooringPressed = false;
         }
     }
 }

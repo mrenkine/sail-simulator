@@ -651,5 +651,54 @@ namespace SailSim.Tests.PlayMode
             Assert.That(Weather.ActiveSnapshot.localHourOfDay, Is.InRange(16.9f, 17.2f));
             Assert.Less(dayNight.SunElevationDeg, before - 5f, "The sun should go down.");
         }
+
+        [UnityTest]
+        public IEnumerator Rudder_StaysAtASmallAngleWhenTheStickIsReleased()
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(0.3f, 0f) });
+            yield return new WaitUntil(() => boat.RudderPosition > 0.005f);
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
+            yield return null;
+            float left = boat.RudderPosition;
+            Assert.Greater(left, 0f);
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(left, boat.RudderPosition);
+        }
+
+        [UnityTest]
+        public IEnumerator Autopilot_KeepsTheHeadingAndThenTheWindAndLetsThePlayerTakeOver()
+        {
+            string Hud() => Object.FindAnyObjectByType<SailingHudController>().ReadText();
+            StartSailing();
+            yield return new WaitForSeconds(20f);
+            yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(AutopilotMode.Heading, boat.Autopilot.Mode);
+            float course = boat.Autopilot.TargetDeg;
+            StringAssert.Contains(Localization.Pick("Autopilot: heading", "Piloto automático: rumbo"), Hud());
+            yield return new WaitForSeconds(60f);
+            Report($"autopilot, {Mathf.DeltaAngle(course, boat.HeadingDeg):0.0} off course");
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(course, boat.HeadingDeg)), 4f);
+
+            yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(AutopilotMode.Wind, boat.Autopilot.Mode);
+            float before = boat.HeadingDeg;
+            MarineWeatherSnapshot shifted = Weather.ActiveSnapshot;
+            shifted.windDirectionDeg += 25f;
+            Weather.SetManualWeather(shifted);
+            yield return new WaitForSeconds(60f);
+            Report($"wind shifted 25, turned {Mathf.DeltaAngle(before, boat.HeadingDeg):0.0}");
+            Assert.That(Mathf.DeltaAngle(before, boat.HeadingDeg), Is.InRange(18f, 32f));
+            Assert.AreEqual(boat.Autopilot.TargetDeg, boat.ApparentWindAngleDeg, 5f);
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            yield return new WaitForSeconds(3f);
+            Assert.AreEqual(AutopilotMode.Off, boat.Autopilot.Mode);
+            Assert.AreEqual(1f, boat.RudderPosition, 0.01f);
+            StringAssert.Contains(Localization.Pick("35° starboard", "35° estribor"), Hud());
+            StringAssert.Contains(Localization.Pick("Autopilot: off", "Piloto automático: apagado"), Hud());
+        }
     }
 }

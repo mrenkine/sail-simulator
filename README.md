@@ -30,7 +30,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 | Control | Action |
 | :--- | :--- |
 | **Left Stick** | Turn the wheel to port / starboard. It stays where you leave it; press the stick to bring it amidships |
-| **Right Stick** | Third-person orbital camera |
+| **Right Stick** | Third-person orbital camera. Press it for the autopilot: keep the heading, keep the angle to the wind, or off. Turning the wheel takes over |
 | **LT / RT** | Trim / ease active sheet, or less / more throttle. Keep LT held past the centre to push the sail to windward; let go and the wind swings it back |
 | **LB / RB** | Cycle active control (sails on board, and throttle while the engine runs) |
 | **D-Pad (Up / Down)** | Raise / lower halyards, or unroll / furl the genoa |

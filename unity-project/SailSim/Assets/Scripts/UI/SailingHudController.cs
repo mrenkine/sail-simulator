@@ -44,6 +44,7 @@ namespace SailSim.UI
         private BarRow mainHoist, mainSheet, headHoist, headSheet, throttle;
         private TelltaleRow mainTelltales, headTelltales;
         private Label windTitle, gusts, clock;
+        private RudderGauge rudder;
 
         private void Start()
         {
@@ -72,6 +73,7 @@ namespace SailSim.UI
             Place(BuildNumber(out speedTitle, out speed), left: MarginX, bottom: MarginY);
             Place(BuildNumber(out depthTitle, out depth), left: MarginX, bottom: MarginY + 110f);
             Place(inclinometer = new Inclinometer(), left: 960f - 230f, bottom: MarginY);
+            Place(rudder = new RudderGauge(), left: 960f - 230f, bottom: MarginY + 162f);
             Place(chart = new ChartView(chartTexture, grid, seamarks.Marks, harbour.Data), right: MarginX, bottom: MarginY);
         }
 
@@ -112,7 +114,9 @@ namespace SailSim.UI
                 $"Gusts to {weather.gustSpeedKnots:0} kn", $"Rachas de {weather.gustSpeedKnots:0} kn");
             clock.text = Localization.Pick("Time", "Hora") + "  " + HarborMenu.Clock(weather.localHourOfDay);
             headingTape.Set(heading);
-            inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, physicsEngine.RudderPosition);
+            inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg);
+            bool steering = physicsEngine.Autopilot.Mode != AutopilotMode.Off;
+            rudder.Set(physicsEngine.RudderPosition, AutopilotText(physicsEngine.Autopilot), steering ? Gauge.Blue : Gauge.Muted);
             Vector3 position = physicsEngine.transform.position;
             chartPosition = new Vector2(position.x, position.z);
             chart.Set(chartPosition, heading);
@@ -186,6 +190,8 @@ namespace SailSim.UI
                 text += Localization.Pick("COLLISION\n", "GOLPE\n");
             danger = text != "" || anchor.State is AnchorState.Dragging or AnchorState.Hanging;
             // Advice, not a danger.
+            if (physicsEngine.Autopilot.OffCourse)
+                text += Localization.Pick("Autopilot: can't keep the course\n", "Piloto: no puede mantener el rumbo\n");
             if (physicsEngine.Overpowered) text += Localization.Pick("Too much sail: take in a reef\n", "Demasiada vela: toma un rizo\n");
             return text + MooringText() + anchor.State switch
             {
@@ -198,6 +204,21 @@ namespace SailSim.UI
                 AnchorState.Hanging => Localization.Pick("Anchor off the bottom", "El ancla no toca fondo"),
                 _ => ""
             };
+        }
+
+        private static string AutopilotText(Autopilot pilot)
+        {
+            string name = Localization.Pick("Autopilot: ", "Piloto automático: ");
+            switch (pilot.Mode)
+            {
+                case AutopilotMode.Heading:
+                    return name + Localization.Pick("heading", "rumbo") + $" {Mathf.RoundToInt(pilot.TargetDeg) % 360:000}°";
+                case AutopilotMode.Wind:
+                    string side = pilot.TargetDeg >= 0f ? Localization.Pick("stbd", "Er") : Localization.Pick("port", "Br");
+                    return name + Localization.Pick("wind", "viento") + $" {Mathf.Abs(pilot.TargetDeg):0}° {side}";
+                default:
+                    return name + Localization.Pick("off", "apagado");
+            }
         }
 
         private string MooringText()
