@@ -38,5 +38,22 @@ namespace SailSim.Tests.EditMode
             float speed = table.EvaluateTargetSpeedKnots(12f, 90f);
             Assert.AreEqual(7.2f, speed, 0.001f);
         }
+
+        [TestCase(0f, 0f)]
+        [TestCase(3f, 2f)]
+        [TestCase(6f, 4f)]
+        public void EvaluateTargetSpeedKnots_LighterThanTheTable_FadesToNothing(float wind, float expected) =>
+            Assert.AreEqual(expected, PolarTable.FromJson(SamplePolarJson).EvaluateTargetSpeedKnots(wind, 90f), 0.001f);
+
+        [Test]
+        public void EvaluateTargetSpeedKnots_StrongerThanTheTable_StaysAtTheLastColumn() =>
+            Assert.AreEqual(8.1f, PolarTable.FromJson(SamplePolarJson).EvaluateTargetSpeedKnots(40f, 90f), 0.001f);
+
+        [Test]
+        public void EvaluateTargetSpeedKnots_IsTheSameOnBothTacks()
+        {
+            var table = PolarTable.FromJson(SamplePolarJson);
+            Assert.AreEqual(table.EvaluateTargetSpeedKnots(11f, 70f), table.EvaluateTargetSpeedKnots(11f, -70f));
+        }
     }
 }

@@ -40,7 +40,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 
 ## Repository Setup & CI/CD (Xbox UWP)
 
-The Unity project lives in `unity-project/SailSim` (open that folder in Unity Hub). Pull requests run the EditMode tests; every push to `main` (or manual trigger via *Actions*) uses `.github/workflows/build-xbox-uwp.yml` on `windows-latest` to export the Unity UWP solution and compile a sideloadable `.msix` / `.appx` package using MSBuild.
+The Unity project lives in `unity-project/SailSim` (open that folder in Unity Hub). Pull requests run the EditMode and PlayMode tests; every push to `main` (or manual trigger via *Actions*) uses `.github/workflows/build-xbox-uwp.yml` on `windows-latest` to export the Unity UWP solution and compile a sideloadable `.msix` / `.appx` package using MSBuild.
 
 ### Required GitHub Secrets
 

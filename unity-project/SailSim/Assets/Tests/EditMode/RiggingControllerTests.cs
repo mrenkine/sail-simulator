@@ -60,5 +60,47 @@ namespace SailSim.Tests.EditMode
             Assert.AreEqual(SailSelection.StormJib, riggingController.ActiveSheetTarget);
             Assert.AreEqual(0f, riggingController.MainsailHoist);
         }
+
+        private static HarborLoadoutConfig Loadout(params SailSelection[] sails)
+        {
+            var config = new HarborLoadoutConfig();
+            foreach (SailSelection sail in System.Enum.GetValues(typeof(SailSelection)))
+                config.SetSail(sail, System.Array.IndexOf(sails, sail) >= 0);
+            return config;
+        }
+
+        [Test]
+        public void ApplyHarborLoadout_HeadsailWorksAgainAfterATripWithoutOne()
+        {
+            riggingController.ApplyHarborLoadout(Loadout(SailSelection.Mainsail));
+            Assert.IsTrue(HarborLoadoutConfig.IsHeadsail(riggingController.SetHeadsail), "The mainsail can't be on the forestay.");
+            Assert.AreEqual(0f, riggingController.HeadsailHoist);
+
+            riggingController.ApplyHarborLoadout(Loadout(SailSelection.Mainsail, SailSelection.Jib));
+            Assert.AreEqual(SailSelection.Jib, riggingController.SetHeadsail);
+            riggingController.CycleSheetTarget(1);
+            Assert.AreEqual(SailSelection.Jib, riggingController.ActiveSheetTarget);
+        }
+
+        [Test]
+        public void WindCrossed_OnlyAMadeFastSailEndsUpToWindward()
+        {
+            riggingController.ToggleSecured();
+            riggingController.WindCrossed();
+            Assert.IsTrue(riggingController.MainsailBacked);
+            Assert.IsFalse(riggingController.HeadsailBacked);
+        }
+
+        [Test]
+        public void Engine_TakesTheTriggersAndGivesThemBack()
+        {
+            riggingController.ToggleEngine();
+            riggingController.AdjustThrottle(5f);
+            Assert.IsTrue(riggingController.ThrottleSelected);
+            Assert.AreEqual(1f, riggingController.EngineThrottle);
+            riggingController.ToggleEngine();
+            Assert.IsFalse(riggingController.ThrottleSelected);
+            Assert.AreEqual(0f, riggingController.EngineThrottle);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SailSim.Boat;
+using SailSim.Core;
 using SailSim.Environment;
 using SailSim.Input;
 using UnityEngine;
@@ -85,7 +86,12 @@ namespace SailSim.UI
                     w.waveDirectionDeg = w.windDirectionDeg = Mathf.Repeat(w.windDirectionDeg + step * 15f, 360f))));
             rows.Add(new Row(() => Localization.Format(
                 $"Waves: {Weather.waveHeightMeters:0.0} m", $"Olas: {Weather.waveHeightMeters:0.0} m"), step => ChangeWeather(
-                (ref MarineWeatherSnapshot w) => w.waveHeightMeters = Mathf.Clamp(w.waveHeightMeters + step * 0.2f, 0f, 8f))));
+                (ref MarineWeatherSnapshot w) =>
+                {
+                    w.waveHeightMeters = Mathf.Clamp(w.waveHeightMeters + step * 0.2f, 0f, 8f);
+                    // Waves too short for their height would break and stay low.
+                    w.wavePeriodSeconds = Mathf.Max(w.wavePeriodSeconds, WaterSurface.NaturalPeriod(w.waveHeightMeters));
+                })));
             rows.Add(new Row(() => $"{Localization.Pick("Clouds", "Nubes")}: {Mathf.RoundToInt(Weather.cloudCoverNormalized * 100f)} %", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                     w.cloudCoverNormalized = Mathf.Clamp01(Mathf.Round(w.cloudCoverNormalized * 10f) / 10f + step * 0.1f))));
@@ -136,11 +142,14 @@ namespace SailSim.UI
 
         public void GoAboard()
         {
-            rigging.ApplyHarborLoadout(StartAtBerth ? loadout.WithSailsDown() : loadout.Clone());
+            bool atBerth = StartAtBerth && mooring.HasBerth;
+            rigging.ApplyHarborLoadout(atBerth ? loadout.WithSailsDown() : loadout.Clone());
             mooring.Reset();
+            boat.GetComponent<Anchor>().Stow();
+            boat.GetComponent<PhysicsEngine>().CentreHelm();
             boat.linearVelocity = Vector3.zero;
             boat.angularVelocity = Vector3.zero;
-            if (StartAtBerth) mooring.PlaceInBerth();
+            if (atBerth) mooring.PlaceInBerth();
             else
             {
                 boat.position = startPosition;

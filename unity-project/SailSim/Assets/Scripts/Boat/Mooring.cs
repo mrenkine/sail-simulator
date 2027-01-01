@@ -83,6 +83,9 @@ namespace SailSim.Boat
 
         private void OnDestroy() => Destroy(fenderMesh);
 
+        /// <summary>False when the harbour's file is missing.</summary>
+        public bool HasBerth => harbour.HasBerth;
+
         /// <summary>Puts the boat in the visitors' berth, already tied up.</summary>
         public void PlaceInBerth()
         {

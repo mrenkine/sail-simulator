@@ -46,6 +46,13 @@ namespace SailSim.Boat
 
         private void Awake() => body = GetComponent<Rigidbody>();
 
+        /// <summary>Puts the anchor back on the bow at once.</summary>
+        public void Stow()
+        {
+            State = AnchorState.Raised;
+            LoweredMeters = ChainTension = 0f;
+        }
+
         private void FixedUpdate()
         {
             if (!rigging.AnchorDeployed)

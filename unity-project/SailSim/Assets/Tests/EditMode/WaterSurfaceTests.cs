@@ -30,5 +30,14 @@ namespace SailSim.Tests.EditMode
             foreach (WaterSurface.Wave wave in WaterSurface.Build(8f, 2f, 90f, 60f, 0f))
                 Assert.LessOrEqual(wave.Amplitude * wave.WaveNumber, 0.31f);
         }
+
+        [Test]
+        public void NaturalPeriod_IsLongEnoughForTheHeight([Values(0.6f, 2f, 5f, 8f)] float height)
+        {
+            float squares = 0f;
+            foreach (WaterSurface.Wave wave in WaterSurface.Build(height, WaterSurface.NaturalPeriod(height), 90f, 0f, 0f))
+                squares += wave.Amplitude * wave.Amplitude / 2f;
+            Assert.AreEqual(height, 4f * Mathf.Sqrt(squares), height * 0.05f);
+        }
     }
 }

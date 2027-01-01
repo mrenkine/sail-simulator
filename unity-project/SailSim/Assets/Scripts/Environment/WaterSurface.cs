@@ -161,6 +161,9 @@ namespace SailSim.Environment
             AngularFrequency = Mathf.Sqrt(Gravity * waveNumber)
         };
 
+        /// <summary>The period in seconds of waves this high raised by wind. In shorter ones they would break.</summary>
+        public static float NaturalPeriod(float heightMeters) => 3.9f * Mathf.Sqrt(Mathf.Max(0f, heightMeters));
+
         /// <summary>Unit vector (x = east, y = north) in which waves coming from the given bearing travel.</summary>
         public static Vector2 TravelDirection(float fromDeg)
         {
