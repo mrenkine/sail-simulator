@@ -700,5 +700,62 @@ namespace SailSim.Tests.PlayMode
             StringAssert.Contains(Localization.Pick("35° starboard", "35° estribor"), Hud());
             StringAssert.Contains(Localization.Pick("Autopilot: off", "Piloto automático: apagado"), Hud());
         }
+
+        /// <summary>Two minutes in the worst of the weather, with the reefs that it asks for.</summary>
+        [UnityTest]
+        public IEnumerator Autopilot_KeepsTheCourseInRoughWeather(
+            [Values(AutopilotMode.Heading, AutopilotMode.Wind)] AutopilotMode mode,
+            [Values("gusts", "storm")] string conditions,
+            [Values(60f, 135f)] float windAngle)
+        {
+            bool storm = conditions == "storm";
+            const float heading = 180f;
+            StartSailing();
+            MarineWeatherSnapshot rough = Weather.ActiveSnapshot;
+            rough.windSpeedKnots = storm ? 42f : 18f;
+            rough.gustSpeedKnots = storm ? 58f : 28f;
+            rough.windDirectionDeg = rough.waveDirectionDeg = Mathf.Repeat(heading + windAngle, 360f);
+            rough.waveHeightMeters = storm ? 5f : 1.5f;
+            rough.wavePeriodSeconds = WaterSurface.NaturalPeriod(rough.waveHeightMeters);
+            Weather.SetManualWeather(rough);
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, heading, 0f);
+            rigging.SetReefLevel(storm ? 3 : 2);
+            float trim = SailAerodynamics.OptimalTrim(windAngle * 0.75f);
+            rigging.AdjustActiveSheet(trim - rigging.ActiveSheetPosition);
+            rigging.CycleSheetTarget(1);
+            rigging.AdjustActiveSheet(trim - rigging.ActiveSheetPosition);
+            rigging.AdjustHalyard(storm ? -0.7f : -0.4f);
+
+            yield return Press(GamepadButton.RightStick);
+            yield return new WaitForSeconds(20f);
+            if (mode == AutopilotMode.Wind) yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(mode, boat.Autopilot.Mode);
+
+            float target = boat.Autopilot.TargetDeg, total = 0f, most = 0f, heel = 0f, rudder = 0f, seconds = 0f, lost = 0f;
+            bool crossedTheWind = false;
+            for (float until = Time.time + 120f; Time.time < until;)
+            {
+                yield return new WaitForFixedUpdate();
+                float now = mode == AutopilotMode.Heading ? boat.HeadingDeg : boat.ApparentWindAngleDeg;
+                float off = Mathf.Abs(Mathf.DeltaAngle(target, now));
+                float step = Time.fixedDeltaTime;
+                seconds += step;
+                total += off * step;
+                rudder += Mathf.Abs(boat.RudderPosition) * step;
+                if (boat.Autopilot.OffCourse) lost += step;
+                most = Mathf.Max(most, off);
+                heel = Mathf.Max(heel, Mathf.Abs(boat.HeelAngleDeg));
+                crossedTheWind |= boat.ApparentWindAngleDeg < 0f;
+            }
+            Report($"autopilot {mode}, {conditions} at {windAngle:0}: off {total / seconds:0.0} on average and {most:0.0} at most, " +
+                   $"rudder {rudder / seconds:0.00}, most heel {heel:0}, lost for {lost:0} s");
+            Assert.AreEqual(mode, boat.Autopilot.Mode, "Should not switch off by itself.");
+            Assert.IsFalse(boat.GetComponent<Grounding>().IsAground);
+            Assert.IsFalse(crossedTheWind, "Should neither tack nor gybe.");
+            Assert.AreEqual(0f, lost, "Should not lose the course.");
+            // Gusts also shift the wind by up to 9 degrees, faster than the pilot follows it.
+            Assert.Less(total / seconds, mode == AutopilotMode.Heading ? 3f : 8f);
+            Assert.Less(most, mode == AutopilotMode.Heading ? 12f : 30f);
+        }
     }
 }
