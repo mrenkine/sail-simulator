@@ -870,7 +870,7 @@ namespace SailSim.Tests.PlayMode
             boat.GetComponent<Rigidbody>().position = new Vector3(start.x, 0f, start.y + 200f);
             yield return new WaitForSecondsRealtime(4f);
             Assert.That(ship.Position.x - start.x, Is.InRange(8f, 30f), "Should carry on at 10 knots.");
-            Object.FindAnyObjectByType<OrbitCamera>().transform.LookAt(new Vector3(ship.Position.x, 5f, ship.Position.y));
+            Camera.main.transform.LookAt(new Vector3(ship.Position.x, 5f, ship.Position.y));
             StringAssert.Contains("Mar Blava", Hud());
 
             ships.Source = null;
