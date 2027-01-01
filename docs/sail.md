@@ -28,7 +28,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Rachas y roles:** El viento sube hasta la racha prevista, afloja y rola unos grados.  
   * **Exceso de vela:** Con demasiada vela para el viento el barco escora de más y se frena, y el HUD aconseja tomar un rizo. Rizado a tiempo, mantiene su velocidad.
   * **Mar:** Mar de fondo cruzada con olas cortas de viento, borreguillos, estela y nubes que se mueven.  
-  * **Tripulación y cabos:** Una persona lleva el timón y otra va al cabo que se maniobra: escotas, drizas, enrollador o ancla.  
+  * **Tripulación y cabos:** El capitán lleva el timón y el motor y da las órdenes; el tripulante contesta y va al cabo que se maniobra: escotas, drizas, enrollador o ancla. Con el piloto automático, el capitán se sienta y vigila.  
   * **Día y noche:** Sol, crepúsculo, luna y estrellas según la hora, que avanza al navegar: parada, en tiempo real, o una hora cada cinco minutos (por defecto) o cada minuto. El barco lleva encendidas sus luces de navegación (o la de fondeo) entre la puesta y la salida del sol.  
 * **Catálogo inicial y físicas (Confirmado):**  
   * **Tipo de embarcación inicial (MVP):** Velero monocasco.  

@@ -31,11 +31,14 @@ namespace SailSim.Boat
 
         private readonly List<Mesh> meshes = new();
         private readonly Transform[] wheels = new Transform[2];
+        private readonly Transform[] throttles = new Transform[2];
         private PhysicsEngine physicsEngine;
+        private RiggingController rigging;
 
         private void Awake()
         {
             physicsEngine = GetComponentInParent<PhysicsEngine>();
+            rigging = GetComponentInParent<RiggingController>();
             BuildHull();
             BuildDeck();
             BuildCoachroof();
@@ -45,6 +48,7 @@ namespace SailSim.Boat
             BuildRigging();
             BuildUnderwater();
             for (int i = 0; i < wheels.Length; i++) wheels[i] = BuildWheel(i == 0 ? -1f : 1f);
+            for (int i = 0; i < throttles.Length; i++) throttles[i] = BuildThrottle(i == 0 ? -1f : 1f);
             var lines = gameObject.AddComponent<RunningRigging>();
             lines.Set(material);
             gameObject.AddComponent<Crew>().Set(material, lines);
@@ -58,12 +62,19 @@ namespace SailSim.Boat
         private void Update()
         {
             foreach (Transform wheel in wheels) wheel.localRotation = Quaternion.Euler(0f, 0f, WheelAngleDeg(physicsEngine.RudderPosition));
+            foreach (Transform lever in throttles) lever.localRotation = ThrottleTilt(rigging.EngineThrottle);
         }
 
         /// <summary>One and a quarter turns from amidships to hard over, clockwise to starboard.</summary>
         public static float WheelAngleDeg(float rudder) => -450f * rudder;
 
         public static Vector3 WheelCentre(float side) => new(side * WheelX, 1.32f, -3.93f);
+        /// <summary>The engine's lever is on the coaming, next to each wheel. It leans forward to go ahead.</summary>
+        private static Vector3 ThrottlePivot(float side) => new(side * 1.065f, 1.4f, -3.86f);
+        private static Quaternion ThrottleTilt(float throttle) => Quaternion.Euler(throttle * 40f, 0f, 0f);
+        public static Vector3 ThrottleKnob(float side, float throttle) => ThrottlePivot(side) + ThrottleTilt(throttle) * new Vector3(0f, 0.15f, 0f);
+        /// <summary>The button that starts and stops the engine.</summary>
+        public static Vector3 StartButton(float side) => new(side * 1.065f, 1.42f, -3.76f);
         /// <summary>Winches for the headsail sheets, next to the cockpit.</summary>
         public static Vector3 CoamingWinch(float side) => new(side * 1.07f, 1.47f, -3.1f);
         /// <summary>Winches on the coachroof: the mainsheet to port, and halyards and reefs to starboard.</summary>
@@ -338,6 +349,24 @@ namespace SailSim.Boat
             knot.Tube(Rim(Mathf.PI * 0.46f), Rim(Mathf.PI * 0.54f), 0.034f, 8);
             Add("Wheel mark", knot, new Color(0.95f, 0.85f, 0.5f)).SetParent(wheel, false);
             return wheel;
+        }
+
+        private Transform BuildThrottle(float side)
+        {
+            Vector3 pivot = ThrottlePivot(side);
+            var plate = new PartsMesh();
+            plate.Box(new Vector3(pivot.x - 0.05f, 1.36f, -3.9f), new Vector3(pivot.x + 0.05f, 1.4f, -3.7f));
+            Add("Throttle plate", plate, Glass);
+            var button = new PartsMesh();
+            Vector3 top = StartButton(side);
+            button.Tube(top + Vector3.down * 0.03f, top, 0.018f, 10);
+            Add("Start button", button, new Color(0.1f, 0.55f, 0.2f));
+            var mesh = new PartsMesh();
+            mesh.Tube(Vector3.zero, new Vector3(0f, 0.15f, 0f), 0.011f);
+            mesh.Ball(new Vector3(0f, 0.15f, 0f), new Vector3(0.024f, 0.028f, 0.024f));
+            Transform lever = Add("Throttle", mesh, new Color(0.75f, 0.1f, 0.08f));
+            lever.localPosition = pivot;
+            return lever;
         }
 
         private void BuildRails()

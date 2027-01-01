@@ -757,5 +757,79 @@ namespace SailSim.Tests.PlayMode
             Assert.Less(total / seconds, mode == AutopilotMode.Heading ? 3f : 8f);
             Assert.Less(most, mode == AutopilotMode.Heading ? 12f : 30f);
         }
+
+        [UnityTest]
+        public IEnumerator Crew_LetsTheAutopilotSteerAndTakesTheWheelAgain()
+        {
+            var crew = boat.GetComponentInChildren<Crew>();
+            StartSailing();
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(2f);
+            Assert.IsFalse(crew.HelmResting);
+            Assert.Less(crew.HelmHandToRimMeters, 0.25f, "Hands on the wheel.");
+            yield return Press(GamepadButton.RightStick);
+            yield return new WaitForSeconds(2f);
+            Assert.IsTrue(crew.HelmResting);
+            Assert.Greater(crew.HelmHandToRimMeters, 0.35f, "Hands off the wheel.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(0.5f, 0f) });
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsFalse(crew.HelmResting);
+            Assert.Less(crew.HelmHandToRimMeters, 0.25f, "Hands back on the wheel.");
+        }
+
+        [UnityTest]
+        public IEnumerator Crew_WorksTheEngine([Values(false, true)] bool autopilot)
+        {
+            var crew = boat.GetComponentInChildren<Crew>();
+            Transform lever = boat.GetComponentsInChildren<Transform>().First(t => t.name == "Throttle");
+            StartSailing();
+            Time.timeScale = 1f;
+            if (autopilot) yield return Press(GamepadButton.RightStick);
+            yield return new WaitForSeconds(2f);
+            Assert.AreEqual(autopilot, crew.HelmResting);
+            Assert.IsTrue(float.IsInfinity(crew.EngineHandMeters));
+
+            yield return Press(GamepadButton.South);
+            yield return new WaitForSeconds(1.3f);
+            Assert.Less(crew.EngineHandMeters, 0.06f, "Should press the button.");
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSeconds(2.5f);
+            Assert.AreEqual(1f, rigging.EngineThrottle, 0.01f);
+            Assert.Less(crew.EngineHandMeters, 0.06f, "Should hold the lever all the way.");
+            Assert.Greater((lever.localRotation * Vector3.up).z, 0.5f, "The lever should lean forward.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(3f);
+            Assert.IsTrue(float.IsInfinity(crew.EngineHandMeters));
+            Assert.AreEqual(autopilot, crew.HelmResting, "Should go back to what it was doing.");
+            if (!autopilot) Assert.Less(crew.HelmHandToRimMeters, 0.25f);
+        }
+
+        [UnityTest]
+        public IEnumerator Crew_TalksAboutWhatThePlayerDoes()
+        {
+            string Hud() => Object.FindAnyObjectByType<SailingHudController>().ReadText();
+            string skipper = Localization.Pick("Skipper:", "Capitán:"), deckhand = Localization.Pick("Crew:", "Tripulante:");
+            StartSailing();
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.5f);
+            StringAssert.DoesNotContain(skipper, Hud(), "What is chosen in the menu isn't an order.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 0.5f });
+            yield return new WaitForSeconds(0.5f);
+            StringAssert.Contains(skipper, Hud());
+            StringAssert.Contains(Localization.Pick("Trim the main!", "¡Caza mayor!"), Hud());
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(2f);
+            StringAssert.Contains(deckhand, Hud());
+            StringAssert.Contains(Localization.Pick("Trimming!", "¡Cazando!"), Hud());
+            yield return new WaitForSeconds(2.5f);
+            StringAssert.DoesNotContain(deckhand, Hud());
+
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(0.3f);
+            StringAssert.Contains(Localization.Pick("Let go the anchor!", "¡Fondo!"), Hud());
+        }
     }
 }

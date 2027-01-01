@@ -21,7 +21,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
   - **Manual Override:** Freely configure wind, waves, weather, and time of day to test storms and specific conditions.
   - **Gusts and shifts:** The wind rises to the forecast gust, eases and shifts a few degrees.
   - **Day and night:** Sun, twilight, moon and stars follow the hour, which goes by while sailing: stopped, in real time, or an hour every five minutes (the default) or every minute. The boat shows its navigation lights from sunset to sunrise.
-- **Sea and crew:** Crossing swells and wind chop, whitecaps, wake and drifting clouds. One person steers and another works the rope in use.
+- **Sea and crew:** Crossing swells and wind chop, whitecaps, wake and drifting clouds. The skipper steers, works the engine and gives the orders, and the deckhand answers and works the rope in use. With the autopilot on, the skipper sits down and keeps a lookout.
 - **Game Mode:** Free sail.
 - **Languages:** English and Spanish, chosen in the port menu. It starts in the console's language.
 

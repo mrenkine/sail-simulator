@@ -10,6 +10,8 @@ namespace SailSim.UI
 {
     /// <summary>The instruments shown while sailing, laid out as in the concept image.</summary>
     [RequireComponent(typeof(UIDocument))]
+    // After the camera and the crew, to put what they say over their heads.
+    [DefaultExecutionOrder(50)]
     public sealed class SailingHudController : MonoBehaviour
     {
         // Televisions can crop the edges, so keep a 5% margin.
@@ -45,6 +47,9 @@ namespace SailSim.UI
         private TelltaleRow mainTelltales, headTelltales;
         private Label windTitle, gusts, clock;
         private RudderGauge rudder;
+        private Crew crew;
+        private CrewTalk talk;
+        private Label bubble;
 
         private void Start()
         {
@@ -52,6 +57,17 @@ namespace SailSim.UI
             root.pickingMode = PickingMode.Ignore;
             BathymetryGridData grid = bathymetry.Dataset?.grid;
             if (grid?.depthsMeters != null) chartTexture = ChartView.DrawChart(grid);
+
+            crew = physicsEngine.GetComponentInChildren<Crew>();
+            talk = new CrewTalk(physicsEngine, rigging, anchor, mooring, grounding);
+            bubble = Gauge.CreateLabel(24f, Gauge.Text);
+            bubble.style.backgroundColor = Gauge.Panel;
+            bubble.style.paddingLeft = bubble.style.paddingRight = 14f;
+            bubble.style.paddingTop = bubble.style.paddingBottom = 7f;
+            bubble.style.borderTopLeftRadius = bubble.style.borderTopRightRadius =
+                bubble.style.borderBottomLeftRadius = bubble.style.borderBottomRightRadius = 12f;
+            bubble.style.translate = new Translate(Length.Percent(-50f), Length.Percent(-100f));
+            Place(bubble);
 
             Place(windDial = new WindDial(), left: MarginX, top: MarginY);
             VisualElement winds = Box(300f);
@@ -87,7 +103,29 @@ namespace SailSim.UI
             // The menu pauses the game and needs the space.
             bool visible = Time.timeScale > 0f;
             root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
-            if (visible) Refresh();
+            if (!visible)
+            {
+                talk.Pause();
+                return;
+            }
+            talk.Update();
+            Refresh();
+        }
+
+        private void RefreshBubble()
+        {
+            string line = talk.Speaking(out bool skipper);
+            bubble.style.display = line == "" ? DisplayStyle.None : DisplayStyle.Flex;
+            bubble.text = line == "" ? "" : (skipper
+                ? "<color=#FF9E33>" + Localization.Pick("Skipper", "Capitán")
+                : "<color=#F2C230>" + Localization.Pick("Crew", "Tripulante")) + ":</color> " + line;
+            Camera view = Camera.main;
+            if (line == "" || view == null || root.panel == null) return;
+            Vector3 head = (skipper ? crew.HelmHead : crew.DeckhandHead) + Vector3.up * 0.4f;
+            Vector2 at = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, head, view);
+            // Between the warnings and the instruments at the bottom.
+            bubble.style.left = Mathf.Clamp(at.x, 620f, 1300f);
+            bubble.style.top = Mathf.Clamp(at.y, 330f, 740f);
         }
 
         /// <summary>All the text on screen, for tests.</summary>
@@ -130,6 +168,7 @@ namespace SailSim.UI
                 : Gauge.Text;
 
             RefreshSails();
+            RefreshBubble();
             warnings.text = Warnings(out bool danger);
             warnings.style.color = danger ? Gauge.Red : Gauge.Text;
         }
