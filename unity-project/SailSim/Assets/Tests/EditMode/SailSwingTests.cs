@@ -70,5 +70,13 @@ namespace SailSim.Tests.EditMode
                 Step, SailTrim.Evaluate(0.5f, false, -90f, -1), SailTrim.SheetLimitDeg(0.5f), 15f, -90f, -1, false, out _);
             Assert.AreEqual(0f, crossing.Drive);
         }
+
+        [Test]
+        public void Storm_ASailThatRestsOnItsSheetDoesNotKeepSlamming([Values(50f, 60f, 80f)] float knots)
+        {
+            var sail = new SailSwing();
+            Run(sail, 5f, 0.5f, knots, 90f, 1);
+            Assert.AreEqual(0f, Run(sail, 5f, 0.5f, knots, 90f, 1));
+        }
     }
 }

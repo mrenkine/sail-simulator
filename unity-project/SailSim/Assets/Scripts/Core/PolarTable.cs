@@ -65,7 +65,9 @@ namespace SailSim.Core
 
             float r0 = Mathf.Lerp(q00, q01, twsT);
             float r1 = Mathf.Lerp(q10, q11, twsT);
-            return Mathf.Lerp(r0, r1, twaT);
+            float speed = Mathf.Lerp(r0, r1, twaT);
+            // Lighter than the table covers, the speed fades away with the wind.
+            return trueWindSpeedKnots < twsAxis[0] ? speed * Mathf.Max(0f, trueWindSpeedKnots) / twsAxis[0] : speed;
         }
 
         private static int FindLowerIndex(float[] sortedAxis, float value)

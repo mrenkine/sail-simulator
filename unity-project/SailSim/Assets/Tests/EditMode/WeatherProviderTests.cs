@@ -77,5 +77,10 @@ namespace SailSim.Tests.EditMode
         [Test]
         public void OpenMeteoParse_WithoutWind_Throws() => Assert.Throws<System.FormatException>(
             () => OpenMeteoSource.Parse(@"{""current"":{}}", @"{""current"":{}}", System.DateTime.UtcNow));
+
+        [Test]
+        public void OpenMeteoParse_WithoutTime_Throws() => Assert.Throws<System.FormatException>(
+            () => OpenMeteoSource.Parse(
+                @"{""current"":{""wind_speed_10m"":5,""wind_direction_10m"":90}}", @"{""current"":{}}", System.DateTime.UtcNow));
     }
 }

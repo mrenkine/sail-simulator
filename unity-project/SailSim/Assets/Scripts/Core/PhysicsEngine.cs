@@ -148,7 +148,9 @@ namespace SailSim.Core
                 windKnots, trueWindAngleDeg, polarTargetSpeedKnots,
                 apparentWindSpeedKnots, apparentWindAngleDeg, mainsailHoist, headsailHoist,
                 efficiency, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
-            accidentalJibeRisk = sailState.accidentalJibeRisk;
+            // Only a mainsail that is up and free to swing can gybe.
+            accidentalJibeRisk = sailState.accidentalJibeRisk &&
+                (riggingController == null || (riggingController.MainsailHoist > 0.1f && !riggingController.MainsailSecured));
         }
 
         private float Efficiency(float trim) => SailAerodynamics.ComputeTrimEfficiency(apparentWindAngleDeg, trim);
@@ -216,6 +218,13 @@ namespace SailSim.Core
             // Let go very close to the middle and it settles there.
             else if (goingAmidships || Mathf.Abs(RudderPosition) < 0.03f) RudderPosition = Mathf.MoveTowards(RudderPosition, 0f, step);
             if (RudderPosition == 0f) goingAmidships = false;
+        }
+
+        /// <summary>Puts the wheel amidships at once.</summary>
+        public void CentreHelm()
+        {
+            RudderPosition = 0f;
+            goingAmidships = false;
         }
 
         private void Steer(Vector3 forward, Vector3 starboard, float forwardSpeed)

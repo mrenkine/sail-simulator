@@ -75,6 +75,7 @@ namespace SailSim.Environment
             Waves waves = JsonConvert.DeserializeObject<Response<Waves>>(wavesJson)?.current;
             if (wind?.speed == null || wind.direction == null)
                 throw new FormatException("Open-Meteo returned no wind for this position.");
+            if (string.IsNullOrEmpty(wind.time)) throw new FormatException("Open-Meteo returned no time.");
 
             DateTime local = DateTime.Parse(wind.time, CultureInfo.InvariantCulture);
             return new MarineWeatherCache

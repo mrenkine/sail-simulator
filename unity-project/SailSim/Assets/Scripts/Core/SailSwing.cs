@@ -14,9 +14,11 @@ namespace SailSim.Core
         private const float FastestDegPerSecond = 400f;
         private const float HandDegPerSecond = 120f;
         private const float Bounce = 0.2f;
+        /// <summary>A sail that bounces less than this far off its sheet is resting against it.</summary>
+        private const float RestingDeg = 2f;
 
         private float speed;
-        private bool started;
+        private bool started, resting;
 
         /// <summary>Positive when the sail is out to port.</summary>
         public float AngleDeg { get; private set; }
@@ -56,7 +58,8 @@ namespace SailSim.Core
             if (angle > sheetLimitDeg)
             {
                 angle = sheetLimitDeg;
-                slamDegPerSecond = Mathf.Max(0f, velocity);
+                if (!resting) slamDegPerSecond = Mathf.Max(0f, velocity);
+                resting = true;
                 velocity *= -Bounce;
             }
             else if (angle < -sheetLimitDeg)
@@ -64,6 +67,7 @@ namespace SailSim.Core
                 angle = -sheetLimitDeg;
                 velocity = Mathf.Max(0f, velocity);
             }
+            if (angle < sheetLimitDeg - RestingDeg) resting = false;
             AngleDeg = angle * leewardSide;
             speed = velocity * leewardSide;
 

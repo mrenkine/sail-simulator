@@ -225,7 +225,7 @@ namespace SailSim.Boat
 
         private SailSelection GetFirstAvailableHeadsail()
         {
-            if (harborLoadout.HasGenoa) return SailSelection.Genoa;
+            if (harborLoadout.HasGenoa || !HasAnyHeadsail()) return SailSelection.Genoa;
             return GetAvailableSails().Find(HarborLoadoutConfig.IsHeadsail);
         }
 

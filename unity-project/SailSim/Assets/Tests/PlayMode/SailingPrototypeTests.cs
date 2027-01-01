@@ -568,5 +568,48 @@ namespace SailSim.Tests.PlayMode
             Assert.IsTrue(boat.GetComponent<Grounding>().IsAground);
             Assert.Less(boat.BoatSpeedOverGroundKnots, sailing * 0.3f);
         }
+
+        [UnityTest]
+        public IEnumerator GoingAboardAgain_StowsTheAnchorAndCentresTheWheel()
+        {
+            var anchor = boat.GetComponent<Anchor>();
+            StartSailing();
+            rigging.ToggleAnchor();
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            yield return new WaitForSeconds(15f);
+            Assert.AreEqual(AnchorState.Holding, anchor.State);
+            Assert.AreEqual(1f, boat.RudderPosition, 0.01f);
+
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
+            yield return null;
+            menu.StartAtBerth = true;
+            menu.GoAboard();
+            Assert.AreEqual(AnchorState.Raised, anchor.State);
+            Assert.AreEqual(0f, anchor.LoweredMeters);
+            Assert.AreEqual(0f, boat.RudderPosition);
+        }
+
+        [UnityTest]
+        public IEnumerator GybeRisk_NeedsAMainsailThatCanSwing()
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            MarineWeatherSnapshot strong = Weather.ActiveSnapshot;
+            strong.windSpeedKnots = strong.gustSpeedKnots = 24f;
+            Weather.SetManualWeather(strong);
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, strong.windDirectionDeg + 180f, 0f);
+            yield return new WaitForSeconds(0.2f);
+            Assert.IsTrue(boat.AccidentalJibeRisk);
+
+            rigging.ToggleSecured();
+            yield return new WaitForSeconds(0.1f);
+            Assert.IsFalse(boat.AccidentalJibeRisk, "The preventer holds the boom.");
+
+            rigging.ToggleSecured();
+            rigging.AdjustHalyard(-1f);
+            yield return new WaitForSeconds(0.1f);
+            Assert.IsFalse(boat.AccidentalJibeRisk, "The mainsail is down.");
+        }
     }
 }
