@@ -26,6 +26,10 @@ namespace SailSim.Environment
         private int dayOfYear;
         private float shownHour = -1f;
         private float shownClouds = -1f;
+        private float reflectedHour = -1f;
+        private float reflectedClouds = -1f;
+        // The sun moves a tenth of a degree in the first one. Reflections are slow to draw, so they wait longer.
+        private const float HourStep = 0.006f, ReflectionHourStep = 0.03f;
 
         public float SunElevationDeg { get; private set; } = 45f;
         /// <summary>Boats must show their lights from sunset to sunrise.</summary>
@@ -72,7 +76,7 @@ namespace SailSim.Environment
             if (view != null) stars.transform.position = view.transform.position;
 
             MarineWeatherSnapshot weather = weatherProvider.ActiveSnapshot;
-            if (Mathf.Approximately(weather.localHourOfDay, shownHour) &&
+            if (Mathf.Abs(weather.localHourOfDay - shownHour) < HourStep &&
                 Mathf.Approximately(weather.cloudCoverNormalized, shownClouds)) return;
             shownHour = weather.localHourOfDay;
             shownClouds = weather.cloudCoverNormalized;
@@ -123,7 +127,10 @@ namespace SailSim.Environment
             starColor.SetColor("_Color", Color.white * starlight);
             stars.SetPropertyBlock(starColor);
 
-            // Renews what the water reflects. It is slow, so it only runs when the hour or the clouds change.
+            // Renews what the water reflects.
+            if (Mathf.Abs(hour - reflectedHour) < ReflectionHourStep && Mathf.Approximately(clouds, reflectedClouds)) return;
+            reflectedHour = hour;
+            reflectedClouds = clouds;
             reflections.RenderProbe();
         }
 
