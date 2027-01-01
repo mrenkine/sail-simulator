@@ -41,6 +41,35 @@ jobs:
           name: editmode-test-results
           path: test-artifacts
 
+  # Sails the real scene, so it takes longer. It reports problems but doesn't hold up the package.
+  test-playmode:
+    name: PlayMode tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PROJECT_PATH }}/Library
+          key: Library-test-${{ hashFiles('unity-project/SailSim/Assets/**', 'unity-project/SailSim/Packages/**', 'unity-project/SailSim/ProjectSettings/**') }}
+          restore-keys: Library-test-
+      - uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          testMode: PlayMode
+          checkName: PlayMode results
+          artifactsPath: test-artifacts
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playmode-test-results
+          path: test-artifacts
+
   build-uwp:
     name: Xbox UWP package
     needs: test-editmode
