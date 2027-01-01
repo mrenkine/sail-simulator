@@ -21,13 +21,13 @@ namespace SailSim.World
             new(-0.5f, 0.78f), new(-0.25f, 0.95f), new(0f, 1f), new(0.22f, 0.82f), new(0.39f, 0.42f), new(0.5f, 0.03f)
         };
 
-        /// <summary>Adds one with its bow along z, with or without a mast, or either. Returns half its beam.</summary>
-        public static float Add(PartsMesh mesh, float length, System.Random random, bool? sailing = null)
+        /// <summary>Adds one with its bow along z, with or without a mast, or either, and with the usual beam if none is given. Returns half its beam.</summary>
+        public static float Add(PartsMesh mesh, float length, System.Random random, bool? sailing = null, float? beam = null)
         {
             Color32 Pick(Color32[] from) => from[random.Next(from.Length)];
             bool sails = random.NextDouble() < 0.6;
             sails = sailing ?? sails;
-            float halfBeam = length * (sails ? 0.16f : 0.17f);
+            float halfBeam = beam * 0.5f ?? length * (sails ? 0.16f : 0.17f);
             float side = sails ? 0.55f + length * 0.045f : 0.6f + length * 0.055f;
             mesh.Detail = new Vector4(0f, 0f, 0f, 0.1f + 6f * (float)random.NextDouble());
             Color32 hull = Pick(Hulls), cover = Pick(Covers);

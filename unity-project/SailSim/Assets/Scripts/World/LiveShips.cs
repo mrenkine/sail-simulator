@@ -73,8 +73,13 @@ namespace SailSim.World
             HeadingDeg = placed ? Mathf.LerpAngle(HeadingDeg, wanted, 1f - Mathf.Exp(-seconds / CatchUpSeconds)) : wanted;
             Vector2 forward = Forward(HeadingDeg), starboard = new(forward.y, -forward.x);
             Vector2 middle = reported + starboard * antennaToMiddle.x + forward * antennaToMiddle.y;
-            if (course is { } way && SpeedKnots > 0.3f)
-                middle += Forward(way) * (SpeedKnots * HullDynamics.KnotsToMetersPerSecond * Mathf.Min(now - ReportedAt, LongestGuessSeconds));
+            float sinceReport = now - ReportedAt;
+            Vector2 velocity = course is { } way && SpeedKnots > 0.3f
+                ? Forward(way) * (SpeedKnots * HullDynamics.KnotsToMetersPerSecond)
+                : Vector2.zero;
+            middle += velocity * Mathf.Min(sinceReport, LongestGuessSeconds);
+            // Moves with the ship first, so that only what the last report corrects is smoothed and it doesn't trail behind.
+            if (sinceReport < LongestGuessSeconds) Position += velocity * seconds;
             Position = placed && Vector2.Distance(Position, middle) < JumpMeters
                 ? Vector2.Lerp(Position, middle, 1f - Mathf.Exp(-seconds / CatchUpSeconds))
                 : middle;

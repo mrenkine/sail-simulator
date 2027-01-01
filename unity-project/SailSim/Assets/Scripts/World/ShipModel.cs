@@ -19,7 +19,7 @@ namespace SailSim.World
             var random = new System.Random(number);
             if (length < SmallBoatMeters && (kind is ShipKind.Sailing or ShipKind.Pleasure or ShipKind.Unknown))
             {
-                MooredBoat.Add(mesh, length, random, kind == ShipKind.Unknown ? null : kind == ShipKind.Sailing);
+                MooredBoat.Add(mesh, length, random, kind == ShipKind.Unknown ? null : kind == ShipKind.Sailing, beam);
                 Lamps(mesh, length * 0.1f, length * 0.3f, length * (kind == ShipKind.Sailing ? 1.25f : 0.3f), beam * 0.5f);
                 return;
             }

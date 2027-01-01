@@ -860,6 +860,7 @@ namespace SailSim.Tests.PlayMode
             Assert.AreEqual(1, ships.Visible.Count, "Nobody sails inland.");
             LiveShip ship = ships.Visible[0];
             Vector2 start = ship.Position;
+            float startedAt = Time.realtimeSinceStartup;
             Assert.AreEqual(90f, ship.HeadingDeg, 1f);
             Assert.AreEqual(90f, ship.Length, 0.1f);
             Assert.Less(Vector2.Distance(start, GeoPosition.ToWorld(41.1265, 1.401)), 40f);
@@ -869,7 +870,7 @@ namespace SailSim.Tests.PlayMode
             // Next to our boat, to read its name.
             boat.GetComponent<Rigidbody>().position = new Vector3(start.x, 0f, start.y + 200f);
             yield return new WaitForSecondsRealtime(4f);
-            Assert.That(ship.Position.x - start.x, Is.InRange(8f, 30f), "Should carry on at 10 knots.");
+            Assert.AreEqual((Time.realtimeSinceStartup - startedAt) * 5.14f, ship.Position.x - start.x, 3f, "Should carry on at 10 knots.");
             Camera.main.transform.LookAt(new Vector3(ship.Position.x, 5f, ship.Position.y));
             StringAssert.Contains("Mar Blava", Hud());
 
