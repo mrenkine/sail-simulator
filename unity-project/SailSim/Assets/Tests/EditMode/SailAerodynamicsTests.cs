@@ -55,5 +55,45 @@ namespace SailSim.Tests.EditMode
             Assert.Greater(SailAerodynamics.GetHeadsailAreaRatio(SailSelection.GennakerSpinnaker, -120f),
                 SailAerodynamics.GenoaAreaRatio);
         }
+
+        /// <summary>Settled speed close-hauled at 45 degrees to the true wind, with perfect trim.</summary>
+        private static float CloseHauledSpeed(float windKnots, int reefs)
+        {
+            var sails = new SailAerodynamics();
+            float speed = 3f, heel = 0f;
+            for (int i = 0; i < 400; i++)
+            {
+                ApparentWind.Compute(windKnots, 45f, 0f, speed, out float apparent, out float angle);
+                SailAerodynamicState state = sails.Evaluate(windKnots, 45f, 7f, apparent, angle, 1f, 1f, 1f, reefs);
+                heel += 0.1f * (state.heelingMomentNm * HullDynamics.HeeledSailFactor(heel) / HullDynamics.DefaultRightingMomentPerDegNm - heel);
+                speed += 0.1f * (state.estimatedSpeedKnots * SailAerodynamics.HeelSpeedFactor(heel) - speed);
+            }
+            return speed;
+        }
+
+        [Test]
+        public void Reefing_SlowsTheBoatInAModerateBreezeAndSpeedsItUpInAStrongOne()
+        {
+            Assert.Greater(CloseHauledSpeed(13f, 0), CloseHauledSpeed(13f, 1));
+            Assert.Greater(CloseHauledSpeed(20f, 1), CloseHauledSpeed(20f, 0) + 0.2f);
+            Assert.Greater(CloseHauledSpeed(27f, 3), CloseHauledSpeed(27f, 1) + 0.2f);
+        }
+
+        [Test]
+        public void PowerShare_NeedsLessSailInMoreWind()
+        {
+            Assert.AreEqual(0.5f, SailAerodynamics.PowerShare(0.5f, 12f), 0.001f);
+            Assert.Greater(SailAerodynamics.PowerShare(0.5f, 24f), 0.6f);
+            Assert.AreEqual(1f, SailAerodynamics.PowerShare(1.5f, 12f));
+            Assert.AreEqual(0f, SailAerodynamics.PowerShare(0f, 40f));
+        }
+
+        [Test]
+        public void HeelSpeedFactor_OnlySlowsABoatThatHeelsTooMuch()
+        {
+            Assert.AreEqual(1f, SailAerodynamics.HeelSpeedFactor(15f));
+            Assert.Less(SailAerodynamics.HeelSpeedFactor(35f), 0.8f);
+            Assert.AreEqual(SailAerodynamics.HeelSpeedFactor(35f), SailAerodynamics.HeelSpeedFactor(-35f));
+        }
     }
 }

@@ -8,6 +8,8 @@ namespace SailSim.Core
     public struct SailAerodynamicState
     {
         public float effectiveSailAreaRatio;
+        /// <summary>1 when there is enough sail up to reach the polar speed in this wind.</summary>
+        public float powerShare;
         public float trimEfficiency;
         public float driveForceNewtons;
         public float sideForceNewtons;
@@ -26,6 +28,11 @@ namespace SailSim.Core
         public const float GenoaAreaRatio = 0.45f;
         /// <summary>From the middle of the keel's side force up to the middle of the sails.</summary>
         private const float HeelingArmMeters = 6.5f;
+        // In more apparent wind than this the boat no longer needs all of its sail.
+        private const float FullSailKnots = 20f;
+        private const float SmallestNeededArea = 0.3f;
+        // Heeled further than the first angle, the hull drags and the rudder fights the boat.
+        private const float UprightEnoughDeg = 20f, FarOverDeg = 45f, SpeedLostFarOver = 0.6f;
 
         private readonly float referenceSailAreaM2;
         private readonly float vesselMassKg;
@@ -83,6 +90,20 @@ namespace SailSim.Core
                    Mathf.Clamp01(headsailHoist) * headsailAreaRatio;
         }
 
+        /// <summary>
+        /// How much of the polar speed a sail area can give, from 0 to 1. The force of the wind grows with its
+        /// square, so a reefed boat still reaches it in a strong wind.
+        /// </summary>
+        public static float PowerShare(float areaRatio, float apparentWindSpeedKnots)
+        {
+            float lighter = FullSailKnots / Mathf.Max(FullSailKnots, apparentWindSpeedKnots);
+            return Mathf.Clamp01(areaRatio / Mathf.Max(SmallestNeededArea, lighter * lighter));
+        }
+
+        /// <summary>Share of the speed that is left when the boat heels.</summary>
+        public static float HeelSpeedFactor(float heelDeg) =>
+            1f - SpeedLostFarOver * Mathf.InverseLerp(UprightEnoughDeg, FarOverDeg, Mathf.Abs(heelDeg));
+
         public static float OptimalTrim(float apparentWindAngleDeg) =>
             Mathf.Clamp01((Mathf.Abs(apparentWindAngleDeg) - 25f) / 135f);
 
@@ -128,8 +149,9 @@ namespace SailSim.Core
             float estimatedHeelDeg = Mathf.Clamp(heelingMoment / rightingMomentPerDegNm, -42f, 42f);
             float estimatedLeewayDeg = Mathf.Clamp(sideForce / (vesselMassKg * keelLateralAreaM2 * 0.25f), 0f, 18f);
 
-            // Full sail and perfect trim reach the polar speed, and more area doesn't exceed it.
-            float estimatedSpeedKnots = Mathf.Max(0f, polarTargetSpeedKnots * Mathf.Min(areaRatio, 1f) * (0.35f + 0.65f * trimEfficiency));
+            // Enough sail and perfect trim reach the polar speed, and more area doesn't exceed it.
+            float powerShare = PowerShare(areaRatio, apparentWindSpeedKnots);
+            float estimatedSpeedKnots = Mathf.Max(0f, polarTargetSpeedKnots * powerShare * (0.35f + 0.65f * trimEfficiency));
 
             float absTwa = Mathf.Abs(trueWindAngleDeg);
             bool accidentalJibeRisk =
@@ -140,6 +162,7 @@ namespace SailSim.Core
             return new SailAerodynamicState
             {
                 effectiveSailAreaRatio = areaRatio,
+                powerShare = powerShare,
                 trimEfficiency = trimEfficiency,
                 driveForceNewtons = driveForce,
                 sideForceNewtons = sideForce,
