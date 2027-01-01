@@ -611,5 +611,45 @@ namespace SailSim.Tests.PlayMode
             yield return new WaitForSeconds(0.1f);
             Assert.IsFalse(boat.AccidentalJibeRisk, "The mainsail is down.");
         }
+
+        [UnityTest]
+        public IEnumerator StrongWind_ShowsThatThereIsTooMuchSailUntilReefed()
+        {
+            StartSailing();
+            MarineWeatherSnapshot strong = Weather.ActiveSnapshot;
+            strong.windSpeedKnots = strong.gustSpeedKnots = 26f;
+            Weather.SetManualWeather(strong);
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, strong.windDirectionDeg - 60f, 0f);
+            rigging.AdjustActiveSheet(-0.4f);
+            rigging.CycleSheetTarget(1);
+            rigging.AdjustActiveSheet(-0.4f);
+            yield return new WaitForSeconds(20f);
+            Report("full sail in 26 knots");
+            Assert.IsTrue(boat.Overpowered);
+
+            rigging.SetReefLevel(3);
+            rigging.AdjustHalyard(-0.6f);
+            yield return new WaitForSeconds(20f);
+            Report("reefed in 26 knots");
+            Assert.IsFalse(boat.Overpowered);
+        }
+
+        [UnityTest]
+        public IEnumerator Time_PassesWhileSailingAndStopsInTheMenu()
+        {
+            var dayNight = Object.FindAnyObjectByType<DayNight>();
+            MarineWeatherSnapshot evening = Weather.ActiveSnapshot;
+            evening.localHourOfDay = 16f;
+            Weather.SetManualWeather(evening);
+            Weather.TimeSpeed = 60f;
+            yield return new WaitForSecondsRealtime(0.5f);
+            Assert.AreEqual(16f, Weather.ActiveSnapshot.localHourOfDay, "The menu pauses the game.");
+            StartSailing();
+            yield return null;
+            float before = dayNight.SunElevationDeg;
+            yield return new WaitForSeconds(60f);
+            Assert.That(Weather.ActiveSnapshot.localHourOfDay, Is.InRange(16.9f, 17.2f));
+            Assert.Less(dayNight.SunElevationDeg, before - 5f, "The sun should go down.");
+        }
     }
 }

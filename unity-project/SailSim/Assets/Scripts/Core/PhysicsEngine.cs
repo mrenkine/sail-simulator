@@ -38,6 +38,7 @@ namespace SailSim.Core
         private readonly SailSwing mainSwing = new();
         private readonly SailSwing headSwing = new();
         private bool goingAmidships;
+        private float averageHeelDeg;
         private Vector2 backedMain;
         private Vector2 backedHead;
 
@@ -49,6 +50,8 @@ namespace SailSim.Core
         private const float RudderTravelPerSecond = 0.8f;
         // Further aft than this the wind keeps a sail on whichever side it is, so the boat can run wing on wing.
         private const float WingOnWingDeg = 140f;
+        // Averaged over a few seconds, so that waves don't count.
+        private const float OverpoweredDeg = 24f, NoLongerOverpoweredDeg = 21f, HeelAverageSeconds = 3f;
 
         /// <summary>The sheet has stopped a swinging boom. Gives its speed in degrees per second.</summary>
         public event System.Action<float> BoomStopped;
@@ -69,6 +72,8 @@ namespace SailSim.Core
         /// <summary>Positive when drifting to starboard.</summary>
         public float LeewayAngleDeg => leewayAngleDeg;
         public bool AccidentalJibeRisk => accidentalJibeRisk;
+        /// <summary>The boat heels so much that it would sail faster with less sail.</summary>
+        public bool Overpowered { get; private set; }
 
         private void Awake()
         {
@@ -98,6 +103,7 @@ namespace SailSim.Core
             boatSpeedOverGroundKnots =
                 new Vector2(velocity.x, velocity.z).magnitude / HullDynamics.KnotsToMetersPerSecond;
             heelAngleDeg = Mathf.Asin(Mathf.Clamp(transform.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+            averageHeelDeg = Mathf.Lerp(averageHeelDeg, Mathf.Abs(heelAngleDeg), Time.fixedDeltaTime / HeelAverageSeconds);
             // The angle means nothing when the boat is barely moving.
             leewayAngleDeg = forwardSpeed > 0.25f ? Mathf.Atan2(starboardSpeed, forwardSpeed) * Mathf.Rad2Deg : 0f;
         }
@@ -148,6 +154,8 @@ namespace SailSim.Core
                 windKnots, trueWindAngleDeg, polarTargetSpeedKnots,
                 apparentWindSpeedKnots, apparentWindAngleDeg, mainsailHoist, headsailHoist,
                 efficiency, reefLevel, jibeThreshold, jibeMin, jibeMax, headsailAreaRatio);
+            Overpowered = sailState.effectiveSailAreaRatio > 0f &&
+                averageHeelDeg > (Overpowered ? NoLongerOverpoweredDeg : OverpoweredDeg);
             // Only a mainsail that is up and free to swing can gybe.
             accidentalJibeRisk = sailState.accidentalJibeRisk &&
                 (riggingController == null || (riggingController.MainsailHoist > 0.1f && !riggingController.MainsailSecured));
@@ -183,9 +191,9 @@ namespace SailSim.Core
 
         private void ApplyForces(Vector3 forward, Vector3 starboard, float forwardSpeed, float starboardSpeed)
         {
-            // Thrust comes from the polar speed, so a well-trimmed boat settles at its polar.
+            // Thrust comes from the polar speed, so a well-trimmed boat settles at its polar unless it heels too much.
             float thrust = HullDynamics.ThrustForSpeed(
-                sailState.estimatedSpeedKnots * HullDynamics.KnotsToMetersPerSecond);
+                sailState.estimatedSpeedKnots * SailAerodynamics.HeelSpeedFactor(heelAngleDeg) * HullDynamics.KnotsToMetersPerSecond);
             body.AddForce(forward * (thrust + HullDynamics.SurgeDrag(forwardSpeed)));
 
             // Wind over the starboard side (positive angle) pushes and heels the boat to port.
@@ -195,9 +203,9 @@ namespace SailSim.Core
             body.AddTorque(forward * (
                 windSide * sailState.heelingMomentNm + hull.RightingMoment(heelAngleDeg)));
 
-            // The polar speeds already include windage, so only add it as sail comes off.
+            // The polar speeds already include windage, so only add it when there is too little sail.
             Vector2 windage = HullDynamics.Windage(apparentWindSpeedKnots, apparentWindAngleDeg) *
-                              (1f - Mathf.Clamp01(sailState.effectiveSailAreaRatio));
+                              (1f - sailState.powerShare);
             body.AddForce(starboard * windage.x + forward * windage.y);
 
             Vector2 backed = backedMain + backedHead;

@@ -43,7 +43,7 @@ namespace SailSim.UI
         private Label mainsail, headsail, engine, triggers;
         private BarRow mainHoist, mainSheet, headHoist, headSheet, throttle;
         private TelltaleRow mainTelltales, headTelltales;
-        private Label windTitle, gusts;
+        private Label windTitle, gusts, clock;
 
         private void Start()
         {
@@ -59,6 +59,7 @@ namespace SailSim.UI
             winds.Add(apparentWind = Gauge.CreateLabel(21f, Gauge.Orange));
             winds.Add(trueWind = Gauge.CreateLabel(21f, Gauge.Blue));
             winds.Add(gusts = Gauge.CreateLabel(19f, Gauge.Muted));
+            winds.Add(clock = Gauge.CreateLabel(19f, Gauge.Muted));
 
             Place(headingTape = new HeadingTape(), left: 960f - 310f, top: MarginY);
             warnings = Gauge.CreateLabel(32f, Gauge.Red);
@@ -109,6 +110,7 @@ namespace SailSim.UI
             trueWind.text = Localization.Pick("True", "Real") + Wind(weatherProvider.WindSpeedKnots, trueAngle);
             gusts.text = Localization.Format(
                 $"Gusts to {weather.gustSpeedKnots:0} kn", $"Rachas de {weather.gustSpeedKnots:0} kn");
+            clock.text = Localization.Pick("Time", "Hora") + "  " + HarborMenu.Clock(weather.localHourOfDay);
             headingTape.Set(heading);
             inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg, physicsEngine.RudderPosition);
             Vector3 position = physicsEngine.transform.position;
@@ -183,6 +185,8 @@ namespace SailSim.UI
             if (hullContact.LastBumpSpeed > HardBumpSpeed && Time.time - hullContact.LastBumpTime < BumpShownSeconds)
                 text += Localization.Pick("COLLISION\n", "GOLPE\n");
             danger = text != "" || anchor.State is AnchorState.Dragging or AnchorState.Hanging;
+            // Advice, not a danger.
+            if (physicsEngine.Overpowered) text += Localization.Pick("Too much sail: take in a reef\n", "Demasiada vela: toma un rizo\n");
             return text + MooringText() + anchor.State switch
             {
                 AnchorState.Holding => Localization.Pick("Anchor holding", "Fondeado"),

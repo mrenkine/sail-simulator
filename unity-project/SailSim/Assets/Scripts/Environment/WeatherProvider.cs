@@ -53,6 +53,14 @@ namespace SailSim.Environment
         [SerializeField] private double latitude = 41.133;
         [SerializeField] private double longitude = 1.404;
 
+        [Header("Time of day")]
+        [Tooltip("How many times faster than real time the hour goes by. 0 stops it.")]
+        [SerializeField] private float timeSpeed = 12f;
+
+        /// <summary>Choices for TimeSpeed: stopped, real time, an hour in five minutes and an hour in one minute.</summary>
+        public static readonly float[] TimeSpeeds = { 0f, 1f, 12f, 60f };
+
+        private float secondsToAdd;
         private string cachePath;
 
         public IWeatherSource Source { get; set; } = new OpenMeteoSource();
@@ -83,6 +91,7 @@ namespace SailSim.Environment
             }
         }
         public bool IsManual => useManualOverride;
+        public float TimeSpeed { get => timeSpeed; set => timeSpeed = Mathf.Max(0f, value); }
         public WeatherStatus Status { get; private set; } = WeatherStatus.Manual;
         /// <summary>When the weather was downloaded, if Status is OfflineSaved.</summary>
         public string SavedAtUtc { get; private set; }
@@ -91,6 +100,18 @@ namespace SailSim.Environment
             Path.Combine(Application.streamingAssetsPath, "Weather", "open_meteo_marine_cache.json");
 
         private void Awake() => RefreshWeather();
+
+        private void Update() => PassTime(Time.deltaTime);
+
+        /// <summary>Moves the clock on. It stands still while the game is paused.</summary>
+        public void PassTime(float realSeconds)
+        {
+            secondsToAdd += realSeconds * timeSpeed;
+            // Less than a second would get lost in the rounding of the hour.
+            if (secondsToAdd < 1f) return;
+            activeSnapshot.localHourOfDay = Mathf.Repeat(activeSnapshot.localHourOfDay + secondsToAdd / 3600f, 24f);
+            secondsToAdd = 0f;
+        }
 
         /// <summary>Switches to real weather, falling back to the last download and then to the bundled sample.</summary>
         public void UseLiveWeather()

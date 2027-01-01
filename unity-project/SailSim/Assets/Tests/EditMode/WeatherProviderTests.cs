@@ -82,5 +82,17 @@ namespace SailSim.Tests.EditMode
         public void OpenMeteoParse_WithoutTime_Throws() => Assert.Throws<System.FormatException>(
             () => OpenMeteoSource.Parse(
                 @"{""current"":{""wind_speed_10m"":5,""wind_direction_10m"":90}}", @"{""current"":{}}", System.DateTime.UtcNow));
+
+        [TestCase(0f, 23.5f)]
+        [TestCase(1f, 23.6667f)]
+        [TestCase(12f, 1.5f)]
+        public void PassTime_MovesTheClockOnAcrossMidnight(float speed, float expected)
+        {
+            weatherProvider.SetManualWeather(new MarineWeatherSnapshot { localHourOfDay = 23.5f });
+            weatherProvider.TimeSpeed = speed;
+            // Ten minutes at 60 frames a second.
+            for (int i = 0; i < 36000; i++) weatherProvider.PassTime(1f / 60f);
+            Assert.AreEqual(expected, weatherProvider.ActiveSnapshot.localHourOfDay, 0.02f);
+        }
     }
 }

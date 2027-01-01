@@ -98,6 +98,12 @@ namespace SailSim.UI
             rows.Add(new Row(() => $"{Localization.Pick("Time", "Hora")}: {Clock(Weather.localHourOfDay)}", step => ChangeWeather(
                 (ref MarineWeatherSnapshot w) =>
                     w.localHourOfDay = Mathf.Repeat(Mathf.Round(w.localHourOfDay * 2f) / 2f + step * 0.5f, 24f))));
+            rows.Add(new Row(() => $"{Localization.Pick("Time passes", "El tiempo pasa")}: {TimeSpeedName(weatherProvider.TimeSpeed)}", step =>
+            {
+                int count = WeatherProvider.TimeSpeeds.Length;
+                int current = Mathf.Max(0, Array.IndexOf(WeatherProvider.TimeSpeeds, weatherProvider.TimeSpeed));
+                weatherProvider.TimeSpeed = WeatherProvider.TimeSpeeds[(current + step + count) % count];
+            }));
             // Named in both languages, so that it can be found from the wrong one.
             rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
                 _ => Localization.Current = Localization.Current == Language.English ? Language.Spanish : Language.English));
@@ -181,7 +187,14 @@ namespace SailSim.UI
             _ => "manual"
         };
 
-        private static string Clock(float hour)
+        private static string TimeSpeedName(float speed) => speed switch
+        {
+            0f => Localization.Pick("stopped", "parado"),
+            1f => Localization.Pick("real time", "tiempo real"),
+            _ => Localization.Pick($"1 h every {60f / speed:0} min", $"1 h cada {60f / speed:0} min")
+        };
+
+        public static string Clock(float hour)
         {
             int minutes = Mathf.RoundToInt(hour * 60f) % 1440;
             return $"{minutes / 60:00}:{minutes % 60:00}";
@@ -198,7 +211,7 @@ namespace SailSim.UI
         {
             if (!IsOpen) return;
             style ??= new GUIStyle(GUI.skin.box) { alignment = TextAnchor.UpperLeft, richText = true };
-            style.fontSize = Mathf.Max(14, Screen.height / 40);
+            style.fontSize = Mathf.Max(14, Screen.height / 42);
 
             var menu = new GUIContent(BuildMenuText());
             var controls = new GUIContent(BuildControlsText());
