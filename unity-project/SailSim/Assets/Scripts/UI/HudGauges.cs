@@ -442,6 +442,7 @@ namespace SailSim.UI
             public float Heading;
             public IReadOnlyList<SeamarkData> Marks;
             public float[][] Pontoons;
+            public IReadOnlyList<LiveShip> Ships = System.Array.Empty<LiveShip>();
 
             public Overlay() : base(Size, Size) { }
 
@@ -465,6 +466,12 @@ namespace SailSim.UI
                     offset.y = -offset.y;
                     if (offset.magnitude > Size * 0.5f - 8f) continue;
                     Circle(p, c + offset, mark.IsLit(Time.time) ? 7f : 4f, mark.LightColor, Color.black, 1.5f);
+                }
+                foreach (LiveShip ship in Ships)
+                {
+                    Vector2 at = OnChart(c, ship.Position);
+                    if ((at - c).magnitude < Size * 0.5f - 10f)
+                        Boat(p, at, ship.HeadingDeg, Mathf.Clamp(ship.Length * PixelsPerMeter, 16f, 60f), Blue, Color.black);
                 }
                 Boat(p, c, Heading, 26f, Orange, Color.black);
                 Circle(p, c, Size * 0.5f - 2f, Color.clear, Edge, 3f);
@@ -507,8 +514,9 @@ namespace SailSim.UI
             Center(north, new Vector2(Size * 0.5f, 20f));
         }
 
-        public void Set(Vector2 position, float headingDeg)
+        public void Set(Vector2 position, float headingDeg, IReadOnlyList<LiveShip> ships)
         {
+            overlay.Ships = ships;
             Vector2 offset = (position - origin) * PixelsPerMeter;
             map.style.translate = new Translate(Size * 0.5f - offset.x, Size * 0.5f - (mapHeight - offset.y));
             overlay.Position = position;

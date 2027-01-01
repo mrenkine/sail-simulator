@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using SailSim.Boat;
 using SailSim.Core;
 using SailSim.Environment;
@@ -50,6 +51,10 @@ namespace SailSim.UI
         private Crew crew;
         private CrewTalk talk;
         private Label bubble;
+        // Names are only shown close by, and for a few ships.
+        private const float NameWithinMeters = 1500f, ShipCloseMeters = 250f;
+        private readonly Label[] shipNames = new Label[4];
+        private LiveShips liveShips;
 
         private void Start()
         {
@@ -58,6 +63,14 @@ namespace SailSim.UI
             BathymetryGridData grid = bathymetry.Dataset?.grid;
             if (grid?.depthsMeters != null) chartTexture = ChartView.DrawChart(grid);
 
+            for (int i = 0; i < shipNames.Length; i++)
+            {
+                shipNames[i] = Gauge.CreateLabel(18f, Gauge.Text);
+                shipNames[i].style.textShadow = new TextShadow { offset = new Vector2(0f, 1f), blurRadius = 3f, color = Color.black };
+                shipNames[i].style.translate = new Translate(Length.Percent(-50f), Length.Percent(-100f));
+                Place(shipNames[i]);
+            }
+            liveShips = FindAnyObjectByType<LiveShips>();
             crew = physicsEngine.GetComponentInChildren<Crew>();
             talk = new CrewTalk(physicsEngine, rigging, anchor, mooring, grounding);
             bubble = Gauge.CreateLabel(24f, Gauge.Text);
@@ -108,8 +121,50 @@ namespace SailSim.UI
                 talk.Pause();
                 return;
             }
-            talk.Update();
+            talk.Update(CloseToAShip());
             Refresh();
+        }
+
+        private IReadOnlyList<LiveShip> Ships => liveShips != null ? liveShips.Visible : System.Array.Empty<LiveShip>();
+
+        private float MetersTo(LiveShip ship)
+        {
+            Vector3 position = physicsEngine.transform.position;
+            return Vector2.Distance(ship.Position, new Vector2(position.x, position.z));
+        }
+
+        private bool CloseToAShip()
+        {
+            foreach (LiveShip ship in Ships)
+                if (MetersTo(ship) < ShipCloseMeters + ship.Length * 0.5f) return true;
+            return false;
+        }
+
+        private void RefreshShipNames()
+        {
+            Camera view = Camera.main;
+            int used = 0;
+            if (view != null && root.panel != null)
+                foreach (LiveShip ship in Ships)
+                {
+                    float meters = MetersTo(ship);
+                    if (used == shipNames.Length) break;
+                    var top = new Vector3(ship.Position.x, ship.Length * 0.2f + 4f, ship.Position.y);
+                    if (meters > NameWithinMeters || view.WorldToViewportPoint(top).z <= 0f) continue;
+                    Label label = shipNames[used++];
+                    label.style.display = DisplayStyle.Flex;
+                    string shipName = ship.Name ?? Localization.Pick("Unknown ship", "Barco sin nombre");
+                    label.text = Localization.Format(
+                        $"{shipName}  ·  {meters:0} m  ·  {ship.SpeedKnots:0.0} kn", $"{shipName}  ·  {meters:0} m  ·  {ship.SpeedKnots:0.0} kn");
+                    Vector2 at = RuntimePanelUtils.CameraTransformWorldToPanel(root.panel, top, view);
+                    label.style.left = at.x;
+                    label.style.top = at.y;
+                }
+            for (; used < shipNames.Length; used++)
+            {
+                shipNames[used].style.display = DisplayStyle.None;
+                shipNames[used].text = "";
+            }
         }
 
         private void RefreshBubble()
@@ -157,7 +212,7 @@ namespace SailSim.UI
             rudder.Set(physicsEngine.RudderPosition, AutopilotText(physicsEngine.Autopilot), steering ? Gauge.Blue : Gauge.Muted);
             Vector3 position = physicsEngine.transform.position;
             chartPosition = new Vector2(position.x, position.z);
-            chart.Set(chartPosition, heading);
+            chart.Set(chartPosition, heading, Ships);
 
             speedTitle.text = Localization.Pick("SPEED", "VELOCIDAD");
             speed.text = Number(physicsEngine.BoatSpeedOverGroundKnots) + " kn";
@@ -169,6 +224,7 @@ namespace SailSim.UI
 
             RefreshSails();
             RefreshBubble();
+            RefreshShipNames();
             warnings.text = Warnings(out bool danger);
             warnings.style.color = danger ? Gauge.Red : Gauge.Text;
         }

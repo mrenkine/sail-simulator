@@ -26,6 +26,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Modo tiempo real:** Consulta e integración de condiciones meteorológicas reales del enclave geográfico seleccionado (intensidad y dirección del viento, estado de la mar/olas, visibilidad, nubosidad y ciclo horario local).  
   * **Modo manual / forzado:** Herramienta de anulación de parámetros ambientales para definir libremente viento, estado del mar, oleaje, precipitaciones y franja horaria.  
   * **Rachas y roles:** El viento sube hasta la racha prevista, afloja y rola unos grados.  
+  * **Barcos reales:** Los que navegan de verdad por la zona según sus señales AIS (aisstream.io), con su nombre al pasar cerca y en la carta. Necesita una clave gratuita de cada jugador.
   * **Exceso de vela:** Con demasiada vela para el viento el barco escora de más y se frena, y el HUD aconseja tomar un rizo. Rizado a tiempo, mantiene su velocidad.
   * **Mar:** Mar de fondo cruzada con olas cortas de viento, borreguillos, estela y nubes que se mueven.  
   * **Tripulación y cabos:** El capitán lleva el timón y el motor y da las órdenes; el tripulante contesta y va al cabo que se maniobra: escotas, drizas, enrollador o ancla. Con el piloto automático, el capitán se sienta y vigila.  

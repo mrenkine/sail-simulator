@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using SailSim.Boat;
@@ -830,6 +831,51 @@ namespace SailSim.Tests.PlayMode
             rigging.ToggleAnchor();
             yield return new WaitForSeconds(0.3f);
             StringAssert.Contains(Localization.Pick("Let go the anchor!", "¡Fondo!"), Hud());
+        }
+
+        private sealed class FakeShips : IShipSource
+        {
+            public readonly Queue<string> Messages = new();
+            public ShipSourceStatus Status => ShipSourceStatus.Connected;
+            public bool TryRead(out string json) => Messages.TryDequeue(out json);
+            public void Dispose() { }
+        }
+
+        [UnityTest]
+        public IEnumerator RealShips_AppearWhereTheyAreAndMoveOn()
+        {
+            string Hud() => Object.FindAnyObjectByType<SailingHudController>().ReadText();
+            var ships = Object.FindAnyObjectByType<LiveShips>();
+            var source = new FakeShips();
+            ships.Source = source;
+            StartSailing();
+            Time.timeScale = 1f;
+            // 41.1265 N 1.4010 E is open water, and the other one is inland.
+            const string position = @"{{""MessageType"":""PositionReport"",""MetaData"":{{""ShipName"":""MAR BLAVA   ""}},""Message"":{{""PositionReport"":{{""UserID"":{0},""Latitude"":{1},""Longitude"":1.401,""Sog"":10,""Cog"":90,""TrueHeading"":511}}}}}}";
+            source.Messages.Enqueue(string.Format(position, 224000001, "41.1265"));
+            source.Messages.Enqueue(string.Format(position, 224000002, "41.16"));
+            source.Messages.Enqueue(@"{""MessageType"":""ShipStaticData"",""Message"":{""ShipStaticData"":{""UserID"":224000001,""Name"":""MAR BLAVA"",""Type"":70,""Dimension"":{""A"":70,""B"":20,""C"":7,""D"":7}}}}");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, ships.Visible.Count, "Nobody sails inland.");
+            LiveShip ship = ships.Visible[0];
+            Vector2 start = ship.Position;
+            Assert.AreEqual(90f, ship.HeadingDeg, 1f);
+            Assert.AreEqual(90f, ship.Length, 0.1f);
+            Assert.Less(Vector2.Distance(start, GeoPosition.ToWorld(41.1265, 1.401)), 40f);
+            Bounds size = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Single(r => r.name == "Live ship").bounds;
+            Assert.AreEqual(90f, size.size.x, 8f, "It lies east and west.");
+
+            // Next to our boat, to read its name.
+            boat.GetComponent<Rigidbody>().position = new Vector3(start.x, 0f, start.y + 200f);
+            yield return new WaitForSecondsRealtime(4f);
+            Assert.That(ship.Position.x - start.x, Is.InRange(8f, 30f), "Should carry on at 10 knots.");
+            Object.FindAnyObjectByType<OrbitCamera>().transform.LookAt(new Vector3(ship.Position.x, 5f, ship.Position.y));
+            StringAssert.Contains("Mar Blava", Hud());
+
+            ships.Source = null;
+            yield return null;
+            Assert.AreEqual(0, ships.Visible.Count);
         }
     }
 }

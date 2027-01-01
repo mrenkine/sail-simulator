@@ -22,6 +22,7 @@ namespace SailSim.UI
         private AutopilotMode pilot;
         private AnchorState anchorState;
         private bool paused = true;
+        private bool shipClose;
 
         public CrewTalk(PhysicsEngine boat, RiggingController rigging, Anchor anchor, Mooring mooring, Grounding grounding)
         {
@@ -37,8 +38,9 @@ namespace SailSim.UI
         /// <summary>The menu is open. What changes there isn't an order.</summary>
         public void Pause() => paused = true;
 
-        public void Update()
+        public void Update(bool closeToAShip)
         {
+            shipClose = closeToAShip;
             if (paused)
             {
                 chat.Silence();
@@ -114,6 +116,7 @@ namespace SailSim.UI
             if (boat.AccidentalJibeRisk) Warn("Careful, she may gybe!", "¡Cuidado, podemos trasluchar!");
             if (boat.Overpowered) Warn("Too much sail, skipper!", "¡Vamos pasados de trapo, capitán!");
             if (grounding.DepthMeters < grounding.DraftMeters + ShallowMarginMeters) Warn("It's shallow here!", "¡Hay poco fondo!");
+            if (shipClose) Warn("Watch out, a ship close by!", "¡Ojo, barco cerca!");
             if (anchor.State == anchorState) return;
             if (anchor.State == AnchorState.Holding) Warn("The anchor is holding!", "¡El ancla ha agarrado!");
             else if (anchor.State == AnchorState.Dragging) Warn("She's dragging!", "¡Garreamos!");
