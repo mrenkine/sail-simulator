@@ -15,22 +15,31 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 - **Setting & Cartography:** Port de Torredembarra and surrounding coast (Costa Daurada, Tarragona) using editable local bathymetry/cartography files (`GeoJSON`/`JSON` or depth grid) for draft checks and future channel updates.
 - **Harbour and coast:** The real pontoons, quays, breakwaters, streets and buildings of Torredembarra, with moored boats, the lighthouse and the hills behind. The breakwaters keep the waves out.
 - **Reefing:** With too much sail for the wind the boat heels over and slows down, and the HUD suggests a reef. Reefed in time, she keeps her speed.
+- **Real ships:** Ships that are really sailing between Tarragona and Calafell, from their AIS reports, with their names nearby and on the chart. It needs a free key, see below.
 - **Berthing:** Start tied up at a pontoon with the sails down, cast off, and tie up again on return. Pontoons, other boats and the shore stop the hull.
 - **Weather:**
   - **Live Mode:** Real-time marine weather via the Open-Meteo Marine API (wind, gusts, wave height/period, cloud cover, local time) with local caching for offline use.
   - **Manual Override:** Freely configure wind, waves, weather, and time of day to test storms and specific conditions.
   - **Gusts and shifts:** The wind rises to the forecast gust, eases and shifts a few degrees.
   - **Day and night:** Sun, twilight, moon and stars follow the hour, which goes by while sailing: stopped, in real time, or an hour every five minutes (the default) or every minute. The boat shows its navigation lights from sunset to sunrise.
-- **Sea and crew:** Crossing swells and wind chop, whitecaps, wake and drifting clouds. One person steers and another works the rope in use.
+- **Sea and crew:** Crossing swells and wind chop, whitecaps, wake and drifting clouds. The skipper steers, works the engine and gives the orders, and the deckhand answers and works the rope in use. With the autopilot on, the skipper sits down and keeps a lookout.
 - **Game Mode:** Free sail.
 - **Languages:** English and Spanish, chosen in the port menu. It starts in the console's language.
+
+### Real ships
+
+1. Get a free key at [aisstream.io](https://aisstream.io). It is yours: don't put it in the repository or in a package that you share.
+2. Save it, alone, in a text file called `aisstream_key.txt` in the game's data folder. On the console, that is `LocalState`, in the Xbox Device Portal's file explorer under `LocalAppData` and the game's package. In the Unity editor, it is `Application.persistentDataPath`.
+3. In the port menu, choose **Real ships**. It shows whether it is connected and how many are in sight.
+
+Only ships that send AIS and are heard by a volunteer's receiver appear, so many small boats don't. They can't be collided with. Not for navigation.
 
 ## Xbox Controller Mapping
 
 | Control | Action |
 | :--- | :--- |
 | **Left Stick** | Turn the wheel to port / starboard. It stays where you leave it; press the stick to bring it amidships |
-| **Right Stick** | Third-person orbital camera |
+| **Right Stick** | Third-person orbital camera. Press it for the autopilot: keep the heading, keep the angle to the wind, or off. Turning the wheel takes over |
 | **LT / RT** | Trim / ease active sheet, or less / more throttle. Keep LT held past the centre to push the sail to windward; let go and the wind swings it back |
 | **LB / RB** | Cycle active control (sails on board, and throttle while the engine runs) |
 | **D-Pad (Up / Down)** | Raise / lower halyards, or unroll / furl the genoa |

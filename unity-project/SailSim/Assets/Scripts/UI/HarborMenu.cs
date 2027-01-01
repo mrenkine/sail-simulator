@@ -4,6 +4,7 @@ using SailSim.Boat;
 using SailSim.Core;
 using SailSim.Environment;
 using SailSim.Input;
+using SailSim.World;
 using UnityEngine;
 
 namespace SailSim.UI
@@ -31,6 +32,7 @@ namespace SailSim.UI
 
         private readonly List<Row> rows = new List<Row>();
         private Mooring mooring;
+        private LiveShips liveShips;
         private Vector3 startPosition;
         private Quaternion startRotation;
         private int selected;
@@ -103,6 +105,11 @@ namespace SailSim.UI
                 int count = WeatherProvider.TimeSpeeds.Length;
                 int current = Mathf.Max(0, Array.IndexOf(WeatherProvider.TimeSpeeds, weatherProvider.TimeSpeed));
                 weatherProvider.TimeSpeed = WeatherProvider.TimeSpeeds[(current + step + count) % count];
+            }));
+            rows.Add(new Row(() => $"{Localization.Pick("Real ships", "Barcos reales")}: {ShipsText()}", _ =>
+            {
+                // Without a key it looks for the file again.
+                if (Ships != null) Ships.Shown = !Ships.Shown || Ships.Status == null;
             }));
             // Named in both languages, so that it can be found from the wrong one.
             rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
@@ -187,6 +194,21 @@ namespace SailSim.UI
             _ => "manual"
         };
 
+        private LiveShips Ships => liveShips != null ? liveShips : liveShips = FindAnyObjectByType<LiveShips>();
+
+        private string ShipsText()
+        {
+            if (Ships == null || !Ships.Shown) return Localization.Pick("hidden", "ocultos");
+            return Ships.Status switch
+            {
+                null => Localization.Pick("no key (see README)", "sin clave (ver README)"),
+                ShipSourceStatus.Connected => Localization.Pick($"live, {Ships.Visible.Count} in sight", $"en directo, {Ships.Visible.Count} a la vista"),
+                ShipSourceStatus.Connecting => Localization.Pick("connecting...", "conectando..."),
+                ShipSourceStatus.Refused => Localization.Pick("key refused", "clave rechazada"),
+                _ => Localization.Pick("no connection", "sin conexión")
+            };
+        }
+
         private static string TimeSpeedName(float speed) => speed switch
         {
             0f => Localization.Pick("stopped", "parado"),
@@ -235,15 +257,16 @@ namespace SailSim.UI
                 "\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
             if (HasSailed) text.Append(Localization.Pick("\nY: back to sailing", "\nY: seguir navegando"));
             text.Append(Localization.Pick(
-                "\n\nDepths: ICGC (CC BY 4.0)\nHarbour, town and lights: © OpenStreetMap contributors (ODbL)\nHills: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   and © Airbus Defence and Space GmbH 2014-2018, provided under\n   COPERNICUS by the European Union and ESA; all rights reserved\nWeather: Open-Meteo (CC BY 4.0)\nNot for navigation.\nVersion ",
-                "\n\nProfundidades: ICGC (CC BY 4.0)\nPuerto, pueblo y luces: © colaboradores de OpenStreetMap (ODbL)\nRelieve: producido con Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   y © Airbus Defence and Space GmbH 2014-2018, facilitado por\n   COPERNICUS (Unión Europea y ESA); todos los derechos reservados\nMeteo: Open-Meteo (CC BY 4.0)\nNo apto para la navegación real.\nVersión "));
+                "\n\nDepths: ICGC (CC BY 4.0)\nHarbour, town and lights: © OpenStreetMap contributors (ODbL)\nHills: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   and © Airbus Defence and Space GmbH 2014-2018, provided under\n   COPERNICUS by the European Union and ESA; all rights reserved\nWeather: Open-Meteo (CC BY 4.0)  Ships: aisstream.io\nNot for navigation.\nVersion ",
+                "\n\nProfundidades: ICGC (CC BY 4.0)\nPuerto, pueblo y luces: © colaboradores de OpenStreetMap (ODbL)\nRelieve: producido con Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   y © Airbus Defence and Space GmbH 2014-2018, facilitado por\n   COPERNICUS (Unión Europea y ESA); todos los derechos reservados\nMeteo: Open-Meteo (CC BY 4.0)  Barcos: aisstream.io\nNo apto para la navegación real.\nVersión "));
             return text.Append(Application.version).ToString();
         }
 
         public static string BuildControlsText() => Localization.Pick(
             "<b>CONTROLS</b>\n\n" +
             "Left stick: turn the wheel (press: amidships)\n" +
-            "Right stick: camera\n" +
+            "Right stick: camera (press: autopilot, to keep the\n" +
+            "   heading, the angle to the wind, or off)\n" +
             "LT / RT: trim in / ease the sheet\n" +
             "   keep LT held: push the sail to windward\n" +
             "   or less / more throttle\n" +
@@ -258,7 +281,8 @@ namespace SailSim.UI
             "Y: port and weather menu",
             "<b>CONTROLES</b>\n\n" +
             "Stick izquierdo: girar la rueda (pulsar: a la vía)\n" +
-            "Stick derecho: cámara\n" +
+            "Stick derecho: cámara (pulsar: piloto automático,\n" +
+            "   a rumbo, a viento o apagado)\n" +
             "LT / RT: cazar / lascar la escota\n" +
             "   mantener LT: acuartelar a barlovento\n" +
             "   o menos / más gas\n" +

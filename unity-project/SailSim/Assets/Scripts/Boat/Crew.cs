@@ -16,7 +16,7 @@ namespace SailSim.Boat
     }
 
     /// <summary>
-    /// Two people: one steers from the windward wheel and the other goes to whichever rope is being worked.
+    /// Two people: one steers from the windward wheel and works the engine, and the other goes to whichever rope is being worked.
     /// They only show what the player does, and never delay it.
     /// </summary>
     [DefaultExecutionOrder(40)]
@@ -34,7 +34,9 @@ namespace SailSim.Boat
         private LineRenderer winchHandle;
 
         private CrewFigure helm;
-        private float helmX = CruiserModel.WheelX, helmWalk;
+        private float helmX = CruiserModel.WheelX, helmWalk, helmSeated, helmReach;
+        private bool engineOn;
+        private float engineLever, startUntil = -10f, engineUntil = -10f;
         private readonly Vector3[] helmHands = new Vector3[2];
 
         private CrewFigure deckhand;
@@ -54,7 +56,14 @@ namespace SailSim.Boat
         public bool AtWork => Task != CrewTask.Resting && route.Count == 0;
         /// <summary>Where the deckhand stands, in the boat's space.</summary>
         public Vector3 CrewPosition => feet;
+        /// <summary>In the world.</summary>
+        public Vector3 HelmHead => helm.HeadPosition;
+        public Vector3 DeckhandHead => deckhand.HeadPosition;
         public float HelmHandToRimMeters { get; private set; }
+        /// <summary>The autopilot steers, so the person at the wheel has sat down.</summary>
+        public bool HelmResting => helmSeated > 0.95f;
+        /// <summary>From the hand to the engine's lever or button. Infinite when nobody is using them.</summary>
+        public float EngineHandMeters { get; private set; } = float.PositiveInfinity;
 
         public void Set(Material material, RunningRigging lines)
         {
@@ -72,6 +81,8 @@ namespace SailSim.Boat
             winchHandle.sharedMaterial = material;
             winchHandle.generateLightingData = true;
             winchHandle.positionCount = 3;
+            engineOn = rigging.EngineEngaged;
+            engineLever = rigging.EngineThrottle;
             Remember();
         }
 
@@ -96,15 +107,37 @@ namespace SailSim.Boat
 
         private void Steer(Vector3 up)
         {
+            WatchEngine();
+            bool atEngine = Time.time < engineUntil;
+            bool piloted = boat.Autopilot.Mode != AutopilotMode.Off;
             float target = side * CruiserModel.WheelX;
-            float before = helmX;
-            helmX = Mathf.MoveTowards(helmX, target, 0.8f * Time.deltaTime);
-            helmWalk += Mathf.Abs(helmX - before);
             bool walking = Mathf.Abs(helmX - target) > 0.02f;
-            Vector3 stand = new(helmX, CruiserModel.CockpitFloor, HelmZ);
-            Vector3 centre = CruiserModel.WheelCentre(side);
-            float angle = CruiserModel.WheelAngleDeg(boat.RudderPosition);
+            // Sits down while the autopilot steers, and gets up for everything else.
+            helmSeated = Mathf.MoveTowards(helmSeated, piloted && !atEngine && !walking ? 1f : 0f, 1.8f * Time.deltaTime);
+            if (walking && helmSeated < 0.05f)
+            {
+                float before = helmX;
+                helmX = Mathf.MoveTowards(helmX, target, 0.8f * Time.deltaTime);
+                helmWalk += Mathf.Abs(helmX - before);
+            }
+            float wheelSide = Mathf.Sign(helmX);
+            bool reaching = atEngine && !walking && helmSeated < 0.3f;
+            helmReach = Mathf.MoveTowards(helmReach, reaching ? 1f : 0f, 3f * Time.deltaTime);
 
+            float sit = Mathf.SmoothStep(0f, 1f, helmSeated), reach = Mathf.SmoothStep(0f, 1f, helmReach);
+            float lift = Mathf.Sin(helmWalk * 9f);
+            Vector3 stand = new(helmX, CruiserModel.CockpitFloor, HelmZ);
+            // The left foot stands a little ahead of the right one.
+            Vector3 Foot(float x, float step) =>
+                stand + new Vector3(x, walking ? Mathf.Max(0f, step) * 0.08f : 0f, x < 0f ? 0.06f : -0.06f);
+            Vector3 leftFoot = Foot(-0.16f, lift), rightFoot = Foot(0.16f, -lift);
+            Vector3 hips = Vector3.Lerp(
+                stand + up * (CrewFigure.StandingHips - 0.05f) + Vector3.right * (wheelSide * 0.1f * reach),
+                new Vector3(helmX, 1.45f, -4.68f), sit);
+
+            Vector3 centre = CruiserModel.WheelCentre(wheelSide);
+            float angle = CruiserModel.WheelAngleDeg(boat.RudderPosition);
+            int engineHand = wheelSide > 0f ? 1 : 0;
             HelmHandToRimMeters = 0f;
             for (int i = 0; i < 2; i++)
             {
@@ -112,19 +145,43 @@ namespace SailSim.Boat
                 float grip = Mathf.Repeat(angle + i * 40f + 40f, 80f) - 40f;
                 float at = ((i == 0 ? 150f : 30f) + grip) * Mathf.Deg2Rad;
                 Vector3 rim = centre + new Vector3(Mathf.Cos(at), Mathf.Sin(at), 0f) * CruiserModel.WheelRadius;
-                if (walking) rim = stand + new Vector3(i == 0 ? -0.25f : 0.25f, 1.15f, 0.25f);
-                if (helmHands[i] == Vector3.zero) helmHands[i] = rim;
-                float away = Vector3.Distance(helmHands[i], rim);
-                helmHands[i] = Vector3.MoveTowards(helmHands[i], rim, 3.2f * Time.deltaTime);
-                if (!walking) HelmHandToRimMeters = Mathf.Max(HelmHandToRimMeters, away);
+                bool onEngine = reaching && i == engineHand;
+                Vector3 goal = rim;
+                if (walking) goal = stand + new Vector3(i == 0 ? -0.25f : 0.25f, 1.15f, 0.25f);
+                else if (onEngine) goal = Time.time < startUntil
+                    ? CruiserModel.StartButton(wheelSide) + Vector3.up * 0.03f
+                    : CruiserModel.ThrottleKnob(wheelSide, rigging.EngineThrottle);
+                // On the knees.
+                else if (piloted || helmSeated > 0.5f) goal = Vector3.Lerp(hips, i == 0 ? leftFoot : rightFoot, 0.45f) + new Vector3(0f, 0.26f, 0f);
+                if (helmHands[i] == Vector3.zero) helmHands[i] = goal;
+                if (!walking && !onEngine)
+                    HelmHandToRimMeters = Mathf.Max(HelmHandToRimMeters, Vector3.Distance(helmHands[i], rim));
+                helmHands[i] = Vector3.MoveTowards(helmHands[i], goal, 3.2f * Time.deltaTime);
             }
-            float lift = Mathf.Sin(helmWalk * 9f);
-            // The left foot stands a little ahead of the right one.
-            Vector3 Foot(float x, float step) =>
-                stand + new Vector3(x, walking ? Mathf.Max(0f, step) * 0.08f : 0f, x < 0f ? 0.06f : -0.06f);
+
             float effort = Mathf.Clamp(boat.RudderPosition, -1f, 1f);
-            helm.Pose(stand + up * (CrewFigure.StandingHips - 0.05f), Foot(-0.16f, lift), Foot(0.16f, -lift),
-                0f, 9f, effort * 28f, up, helmHands[0], helmHands[1]);
+            // Keeps a lookout while there is nothing else to do.
+            float look = Mathf.Lerp(effort * 28f, Mathf.Sin(Time.time * 0.4f) * 50f, sit);
+            helm.Pose(hips, leftFoot, rightFoot, 0f, Mathf.Lerp(9f + 15f * reach, 2f, sit), look, up, helmHands[0], helmHands[1]);
+            EngineHandMeters = reaching
+                ? Vector3.Distance(helm.Hands[engineHand], Time.time < startUntil
+                    ? CruiserModel.StartButton(wheelSide) + Vector3.up * 0.03f
+                    : CruiserModel.ThrottleKnob(wheelSide, rigging.EngineThrottle))
+                : float.PositiveInfinity;
+        }
+
+        /// <summary>The person at the wheel also works the engine: the button to start and stop it, and its lever.</summary>
+        private void WatchEngine()
+        {
+            if (rigging.EngineEngaged != engineOn)
+            {
+                // Enough to get up first.
+                startUntil = Time.time + 1.6f;
+                engineUntil = startUntil;
+            }
+            else if (!Mathf.Approximately(rigging.EngineThrottle, engineLever)) engineUntil = Mathf.Max(engineUntil, Time.time + 1.2f);
+            engineOn = rigging.EngineEngaged;
+            engineLever = rigging.EngineThrottle;
         }
 
         /// <summary>Works out from what has changed which rope the player is using.</summary>

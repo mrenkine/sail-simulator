@@ -48,6 +48,9 @@ namespace SailSim.Core
         private const float SailHeightMeters = 6.5f;
         // Turning the wheel from amidships to hard over takes a little over a second.
         private const float RudderTravelPerSecond = 0.8f;
+        // Turning the wheel this fast takes it over from the autopilot. Less than that may be a worn stick.
+        private const float TakeOverInput = 0.2f;
+        private const float AsternSpeed = -0.2f;
         // Further aft than this the wind keeps a sail on whichever side it is, so the boat can run wing on wing.
         private const float WingOnWingDeg = 140f;
         // Averaged over a few seconds, so that waves don't count.
@@ -63,6 +66,7 @@ namespace SailSim.Core
 
         /// <summary>Where the rudder is, from -1 (port) to 1. It stays there until somebody turns the wheel.</summary>
         public float RudderPosition { get; private set; }
+        public Autopilot Autopilot { get; } = new();
         public float HeadingDeg => transform.eulerAngles.y;
         public float BoatSpeedOverGroundKnots => boatSpeedOverGroundKnots;
         public float ApparentWindSpeedKnots => apparentWindSpeedKnots;
@@ -89,6 +93,7 @@ namespace SailSim.Core
         {
             MeasureMotion(out Vector3 forward, out Vector3 starboard, out float forwardSpeed, out float starboardSpeed);
             EvaluateSails(forwardSpeed);
+            SteerByAutopilot(forwardSpeed);
             ApplyForces(forward, starboard, forwardSpeed, starboardSpeed);
         }
 
@@ -218,19 +223,37 @@ namespace SailSim.Core
 
         private void Update()
         {
-            if (sailInput == null) return;
+            // The menu uses the same controller while the game is paused.
+            if (sailInput == null || Time.timeScale == 0f) return;
+            if (sailInput.AmidshipsPressed || Mathf.Abs(sailInput.RudderInput) > TakeOverInput) Autopilot.Disengage();
+            if (Autopilot.Mode != AutopilotMode.Off) return;
             float helm = sailInput.RudderInput, step = RudderTravelPerSecond * Time.deltaTime;
             if (sailInput.AmidshipsPressed) goingAmidships = true;
             else if (helm != 0f) goingAmidships = false;
             if (helm != 0f) RudderPosition = Mathf.Clamp(RudderPosition + helm * step, -1f, 1f);
-            // Let go very close to the middle and it settles there.
-            else if (goingAmidships || Mathf.Abs(RudderPosition) < 0.03f) RudderPosition = Mathf.MoveTowards(RudderPosition, 0f, step);
+            else if (goingAmidships) RudderPosition = Mathf.MoveTowards(RudderPosition, 0f, step);
             if (RudderPosition == 0f) goingAmidships = false;
         }
 
-        /// <summary>Puts the wheel amidships at once.</summary>
+        /// <summary>Goes through the autopilot's modes: keep this heading, keep this angle to the wind, and off.</summary>
+        public void CycleAutopilot()
+        {
+            Autopilot.Cycle(HeadingDeg, apparentWindAngleDeg);
+            goingAmidships = false;
+        }
+
+        private void SteerByAutopilot(float forwardSpeed)
+        {
+            float rudder = Autopilot.Step(
+                Time.fixedDeltaTime, HeadingDeg, body.angularVelocity.y * Mathf.Rad2Deg, apparentWindAngleDeg, forwardSpeed < AsternSpeed);
+            if (Autopilot.Mode != AutopilotMode.Off)
+                RudderPosition = Mathf.MoveTowards(RudderPosition, rudder, RudderTravelPerSecond * Time.fixedDeltaTime);
+        }
+
+        /// <summary>Puts the wheel amidships at once, without the autopilot.</summary>
         public void CentreHelm()
         {
+            Autopilot.Disengage();
             RudderPosition = 0f;
             goingAmidships = false;
         }

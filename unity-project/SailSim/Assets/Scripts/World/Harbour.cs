@@ -129,6 +129,7 @@ namespace SailSim.World
 
         private void Start()
         {
+            new GameObject("Live ships").AddComponent<LiveShips>().Set(this, bathymetry, water, material);
             if (Data == null) return;
             var town = new TownModels(bathymetry, Data);
             DrawPontoons();

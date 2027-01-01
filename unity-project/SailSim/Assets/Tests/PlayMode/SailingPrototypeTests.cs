@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using SailSim.Boat;
@@ -650,6 +651,232 @@ namespace SailSim.Tests.PlayMode
             yield return new WaitForSeconds(60f);
             Assert.That(Weather.ActiveSnapshot.localHourOfDay, Is.InRange(16.9f, 17.2f));
             Assert.Less(dayNight.SunElevationDeg, before - 5f, "The sun should go down.");
+        }
+
+        [UnityTest]
+        public IEnumerator Rudder_StaysAtASmallAngleWhenTheStickIsReleased()
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(0.3f, 0f) });
+            yield return new WaitUntil(() => boat.RudderPosition > 0.005f);
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
+            yield return null;
+            float left = boat.RudderPosition;
+            Assert.Greater(left, 0f);
+            yield return new WaitForSeconds(1f);
+            Assert.AreEqual(left, boat.RudderPosition);
+        }
+
+        [UnityTest]
+        public IEnumerator Autopilot_KeepsTheHeadingAndThenTheWindAndLetsThePlayerTakeOver()
+        {
+            string Hud() => Object.FindAnyObjectByType<SailingHudController>().ReadText();
+            StartSailing();
+            yield return new WaitForSeconds(20f);
+            yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(AutopilotMode.Heading, boat.Autopilot.Mode);
+            float course = boat.Autopilot.TargetDeg;
+            StringAssert.Contains(Localization.Pick("Autopilot: heading", "Piloto automático: rumbo"), Hud());
+            yield return new WaitForSeconds(60f);
+            Report($"autopilot, {Mathf.DeltaAngle(course, boat.HeadingDeg):0.0} off course");
+            Assert.Less(Mathf.Abs(Mathf.DeltaAngle(course, boat.HeadingDeg)), 4f);
+
+            yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(AutopilotMode.Wind, boat.Autopilot.Mode);
+            float before = boat.HeadingDeg;
+            MarineWeatherSnapshot shifted = Weather.ActiveSnapshot;
+            shifted.windDirectionDeg += 25f;
+            Weather.SetManualWeather(shifted);
+            yield return new WaitForSeconds(60f);
+            Report($"wind shifted 25, turned {Mathf.DeltaAngle(before, boat.HeadingDeg):0.0}");
+            Assert.That(Mathf.DeltaAngle(before, boat.HeadingDeg), Is.InRange(18f, 32f));
+            Assert.AreEqual(boat.Autopilot.TargetDeg, boat.ApparentWindAngleDeg, 5f);
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(1f, 0f) });
+            yield return new WaitForSeconds(3f);
+            Assert.AreEqual(AutopilotMode.Off, boat.Autopilot.Mode);
+            Assert.AreEqual(1f, boat.RudderPosition, 0.01f);
+            StringAssert.Contains(Localization.Pick("35° starboard", "35° estribor"), Hud());
+            StringAssert.Contains(Localization.Pick("Autopilot: off", "Piloto automático: apagado"), Hud());
+        }
+
+        /// <summary>Two minutes in the worst of the weather, with the reefs that it asks for.</summary>
+        [UnityTest]
+        public IEnumerator Autopilot_KeepsTheCourseInRoughWeather(
+            [Values(AutopilotMode.Heading, AutopilotMode.Wind)] AutopilotMode mode,
+            [Values("gusts", "storm")] string conditions,
+            [Values(60f, 135f)] float windAngle)
+        {
+            bool storm = conditions == "storm";
+            const float heading = 180f;
+            StartSailing();
+            MarineWeatherSnapshot rough = Weather.ActiveSnapshot;
+            rough.windSpeedKnots = storm ? 42f : 18f;
+            rough.gustSpeedKnots = storm ? 58f : 28f;
+            rough.windDirectionDeg = rough.waveDirectionDeg = Mathf.Repeat(heading + windAngle, 360f);
+            rough.waveHeightMeters = storm ? 5f : 1.5f;
+            rough.wavePeriodSeconds = WaterSurface.NaturalPeriod(rough.waveHeightMeters);
+            Weather.SetManualWeather(rough);
+            boat.GetComponent<Rigidbody>().rotation = Quaternion.Euler(0f, heading, 0f);
+            rigging.SetReefLevel(storm ? 3 : 2);
+            float trim = SailAerodynamics.OptimalTrim(windAngle * 0.75f);
+            rigging.AdjustActiveSheet(trim - rigging.ActiveSheetPosition);
+            rigging.CycleSheetTarget(1);
+            rigging.AdjustActiveSheet(trim - rigging.ActiveSheetPosition);
+            rigging.AdjustHalyard(storm ? -0.7f : -0.4f);
+
+            yield return Press(GamepadButton.RightStick);
+            yield return new WaitForSeconds(20f);
+            if (mode == AutopilotMode.Wind) yield return Press(GamepadButton.RightStick);
+            Assert.AreEqual(mode, boat.Autopilot.Mode);
+
+            float target = boat.Autopilot.TargetDeg, total = 0f, most = 0f, heel = 0f, rudder = 0f, seconds = 0f, lost = 0f;
+            bool crossedTheWind = false;
+            for (float until = Time.time + 120f; Time.time < until;)
+            {
+                yield return new WaitForFixedUpdate();
+                float now = mode == AutopilotMode.Heading ? boat.HeadingDeg : boat.ApparentWindAngleDeg;
+                float off = Mathf.Abs(Mathf.DeltaAngle(target, now));
+                float step = Time.fixedDeltaTime;
+                seconds += step;
+                total += off * step;
+                rudder += Mathf.Abs(boat.RudderPosition) * step;
+                if (boat.Autopilot.OffCourse) lost += step;
+                most = Mathf.Max(most, off);
+                heel = Mathf.Max(heel, Mathf.Abs(boat.HeelAngleDeg));
+                crossedTheWind |= boat.ApparentWindAngleDeg < 0f;
+            }
+            Report($"autopilot {mode}, {conditions} at {windAngle:0}: off {total / seconds:0.0} on average and {most:0.0} at most, " +
+                   $"rudder {rudder / seconds:0.00}, most heel {heel:0}, lost for {lost:0} s");
+            Assert.AreEqual(mode, boat.Autopilot.Mode, "Should not switch off by itself.");
+            Assert.IsFalse(boat.GetComponent<Grounding>().IsAground);
+            Assert.IsFalse(crossedTheWind, "Should neither tack nor gybe.");
+            Assert.AreEqual(0f, lost, "Should not lose the course.");
+            // Gusts also shift the wind by up to 9 degrees, faster than the pilot follows it.
+            Assert.Less(total / seconds, mode == AutopilotMode.Heading ? 3f : 8f);
+            Assert.Less(most, mode == AutopilotMode.Heading ? 12f : 30f);
+        }
+
+        [UnityTest]
+        public IEnumerator Crew_LetsTheAutopilotSteerAndTakesTheWheelAgain()
+        {
+            var crew = boat.GetComponentInChildren<Crew>();
+            StartSailing();
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(2f);
+            Assert.IsFalse(crew.HelmResting);
+            Assert.Less(crew.HelmHandToRimMeters, 0.25f, "Hands on the wheel.");
+            yield return Press(GamepadButton.RightStick);
+            yield return new WaitForSeconds(2f);
+            Assert.IsTrue(crew.HelmResting);
+            Assert.Greater(crew.HelmHandToRimMeters, 0.35f, "Hands off the wheel.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftStick = new Vector2(0.5f, 0f) });
+            yield return new WaitForSeconds(1.5f);
+            Assert.IsFalse(crew.HelmResting);
+            Assert.Less(crew.HelmHandToRimMeters, 0.25f, "Hands back on the wheel.");
+        }
+
+        [UnityTest]
+        public IEnumerator Crew_WorksTheEngine([Values(false, true)] bool autopilot)
+        {
+            var crew = boat.GetComponentInChildren<Crew>();
+            Transform lever = boat.GetComponentsInChildren<Transform>().First(t => t.name == "Throttle");
+            StartSailing();
+            Time.timeScale = 1f;
+            if (autopilot) yield return Press(GamepadButton.RightStick);
+            yield return new WaitForSeconds(2f);
+            Assert.AreEqual(autopilot, crew.HelmResting);
+            Assert.IsTrue(float.IsInfinity(crew.EngineHandMeters));
+
+            yield return Press(GamepadButton.South);
+            yield return new WaitForSeconds(1.3f);
+            Assert.Less(crew.EngineHandMeters, 0.06f, "Should press the button.");
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            yield return new WaitForSeconds(2.5f);
+            Assert.AreEqual(1f, rigging.EngineThrottle, 0.01f);
+            Assert.Less(crew.EngineHandMeters, 0.06f, "Should hold the lever all the way.");
+            Assert.Greater((lever.localRotation * Vector3.up).z, 0.5f, "The lever should lean forward.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(3f);
+            Assert.IsTrue(float.IsInfinity(crew.EngineHandMeters));
+            Assert.AreEqual(autopilot, crew.HelmResting, "Should go back to what it was doing.");
+            if (!autopilot) Assert.Less(crew.HelmHandToRimMeters, 0.25f);
+        }
+
+        [UnityTest]
+        public IEnumerator Crew_TalksAboutWhatThePlayerDoes()
+        {
+            string Hud() => Object.FindAnyObjectByType<SailingHudController>().ReadText();
+            string skipper = Localization.Pick("Skipper:", "Capitán:"), deckhand = Localization.Pick("Crew:", "Tripulante:");
+            StartSailing();
+            Time.timeScale = 1f;
+            yield return new WaitForSeconds(0.5f);
+            StringAssert.DoesNotContain(skipper, Hud(), "What is chosen in the menu isn't an order.");
+
+            InputSystem.QueueStateEvent(pad, new GamepadState { leftTrigger = 0.5f });
+            yield return new WaitForSeconds(0.5f);
+            StringAssert.Contains(skipper, Hud());
+            StringAssert.Contains(Localization.Pick("Trim the main!", "¡Caza mayor!"), Hud());
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return new WaitForSeconds(2f);
+            StringAssert.Contains(deckhand, Hud());
+            StringAssert.Contains(Localization.Pick("Trimming!", "¡Cazando!"), Hud());
+            yield return new WaitForSeconds(2.5f);
+            StringAssert.DoesNotContain(deckhand, Hud());
+
+            rigging.ToggleAnchor();
+            yield return new WaitForSeconds(0.3f);
+            StringAssert.Contains(Localization.Pick("Let go the anchor!", "¡Fondo!"), Hud());
+        }
+
+        private sealed class FakeShips : IShipSource
+        {
+            public readonly Queue<string> Messages = new();
+            public ShipSourceStatus Status => ShipSourceStatus.Connected;
+            public bool TryRead(out string json) => Messages.TryDequeue(out json);
+            public void Dispose() { }
+        }
+
+        [UnityTest]
+        public IEnumerator RealShips_AppearWhereTheyAreAndMoveOn()
+        {
+            string Hud() => Object.FindAnyObjectByType<SailingHudController>().ReadText();
+            var ships = Object.FindAnyObjectByType<LiveShips>();
+            var source = new FakeShips();
+            ships.Source = source;
+            StartSailing();
+            Time.timeScale = 1f;
+            // 41.1265 N 1.4010 E is open water, and the other one is inland.
+            const string position = @"{{""MessageType"":""PositionReport"",""MetaData"":{{""ShipName"":""MAR BLAVA   ""}},""Message"":{{""PositionReport"":{{""UserID"":{0},""Latitude"":{1},""Longitude"":1.401,""Sog"":10,""Cog"":90,""TrueHeading"":511}}}}}}";
+            source.Messages.Enqueue(string.Format(position, 224000001, "41.1265"));
+            source.Messages.Enqueue(string.Format(position, 224000002, "41.16"));
+            source.Messages.Enqueue(@"{""MessageType"":""ShipStaticData"",""Message"":{""ShipStaticData"":{""UserID"":224000001,""Name"":""MAR BLAVA"",""Type"":70,""Dimension"":{""A"":70,""B"":20,""C"":7,""D"":7}}}}");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(1, ships.Visible.Count, "Nobody sails inland.");
+            LiveShip ship = ships.Visible[0];
+            Vector2 start = ship.Position;
+            float startedAt = Time.realtimeSinceStartup;
+            Assert.AreEqual(90f, ship.HeadingDeg, 1f);
+            Assert.AreEqual(90f, ship.Length, 0.1f);
+            Assert.Less(Vector2.Distance(start, GeoPosition.ToWorld(41.1265, 1.401)), 40f);
+            Bounds size = Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Single(r => r.name == "Live ship").bounds;
+            Assert.AreEqual(90f, size.size.x, 8f, "It lies east and west.");
+
+            // Next to our boat, to read its name.
+            boat.GetComponent<Rigidbody>().position = new Vector3(start.x, 0f, start.y + 200f);
+            yield return new WaitForSecondsRealtime(4f);
+            Assert.AreEqual((Time.realtimeSinceStartup - startedAt) * 5.14f, ship.Position.x - start.x, 3f, "Should carry on at 10 knots.");
+            Camera.main.transform.LookAt(new Vector3(ship.Position.x, 5f, ship.Position.y));
+            StringAssert.Contains("Mar Blava", Hud());
+
+            ships.Source = null;
+            yield return null;
+            Assert.AreEqual(0, ships.Visible.Count);
         }
     }
 }

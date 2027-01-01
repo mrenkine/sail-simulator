@@ -21,6 +21,9 @@ namespace SailSim.Boat
         /// <summary>Where the hands really are, port first.</summary>
         public Vector3[] Hands { get; } = new Vector3[2];
 
+        /// <summary>In the world.</summary>
+        public Vector3 HeadPosition => head.position;
+
         public CrewFigure(string figureName, Transform boat, Material partMaterial, Color jacket, Color trousers, Color lifejacket)
         {
             parent = boat;

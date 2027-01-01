@@ -34,6 +34,8 @@ namespace SailSim.Core
         private const float YawDampingPerRate = 187000f;
         /// <summary>Aft of the point the boat turns about.</summary>
         public const float RudderLeverMeters = 4.2f;
+        /// <summary>Angle of the rudder when it is hard over.</summary>
+        public const float RudderMaxDeg = 35f;
         // Share of the thrust that a hard-over rudder turns sideways.
         private const float PropWashDeflection = 0.35f;
 
