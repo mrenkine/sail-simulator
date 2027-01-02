@@ -16,6 +16,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 - **Harbour and coast:** The real pontoons, quays, breakwaters, streets and buildings of Torredembarra, with moored boats, the lighthouse and the hills behind. The breakwaters keep the waves out.
 - **Reefing:** With too much sail for the wind the boat heels over and slows down, and the HUD suggests a reef. Reefed in time, she keeps her speed.
 - **Real ships:** Ships that are really sailing between Tarragona and Calafell, from their AIS reports, with their names nearby and on the chart. It needs a free key, see below.
+- **Autopilot:** Keeps the heading or the angle to the apparent wind. Turning the wheel, anchoring or berthing switches it off, and it warns when it can't hold the course.
 - **Berthing:** Start tied up at a pontoon with the sails down, cast off, and tie up again on return. Pontoons, other boats and the shore stop the hull.
 - **Weather:**
   - **Live Mode:** Real-time marine weather via the Open-Meteo Marine API (wind, gusts, wave height/period, cloud cover, local time) with local caching for offline use.
@@ -73,6 +74,8 @@ Configure the following secrets under **Settings → Secrets and variables → A
 - **Harbour, streets and buildings:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0, imported by `tools/import_harbour.py`. `torredembarra_harbour.json` is under the same licence. Most building heights are estimated.
 - **Hills:** produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme do not incur any liability for any use of it.
 - **Weather:** [Open-Meteo](https://open-meteo.com/), CC BY 4.0.
+- **Real ships:** [aisstream.io](https://aisstream.io), a free service in beta, with each player's own key.
+- **Boat speeds:** `monohull_34ft_polars.json`. The speeds in 6 knots of wind are estimated, at about two thirds of those in 10 knots.
 
 Not for navigation.
 
@@ -80,4 +83,9 @@ Not for navigation.
 
 - **M0 — Environment & Xbox Pipeline:** Unity setup on Linux, GitHub repo, `.gitignore`, GitHub Actions UWP workflow, and empty `.msix` deployment test in Xbox Dev Mode.
 - **M1 — Physics & Water Prototype:** Basic water/waves, floating ~34 ft hull, auxiliary engine, and core wind physics (polars, heel, leeway) with Xbox controller input.
-- **M2 — Rigging & Port Menu:** Pre-voyage sail/equipment selection screen and manual
+- **M2 — Rigging & Port Menu:** Pre-voyage sail/equipment selection screen and manual control of halyards, sheets and reefs while sailing.
+- **M3 — Port de Torredembarra:** Coastline, harbour mouth, buoys, lights and editable local bathymetry, with draft checks and free sailing in the area.
+- **M4 — Live & Manual Weather:** Open-Meteo with an offline cache, and a panel to force storms, gusts, wave height and time of day.
+- **M5 — Polish & Xbox Validation:** Controller ergonomics, final HUD, performance, and long tests on the console.
+
+M0 to M4 are in the game. M5 is under way: realistic sea, crew, autopilot and real ships are in, and the long tests on the console remain.

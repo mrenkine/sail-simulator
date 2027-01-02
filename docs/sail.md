@@ -1,4 +1,4 @@
-# **Proyecto sail — Documento de Diseño ç(GDD)**
+# **Proyecto sail — Documento de Diseño (GDD)**
 
 Documento vivo de especificación técnica y de diseño. Este archivo centraliza la evolución continua del proyecto sin control de versiones disperso.
 
@@ -6,7 +6,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
 
 * **Objetivo:** Simulador de navegación a vela de alto realismo, enfocado en la fidelidad física, hidrodinámica y aerodinámica rigurosa del comportamiento de las embarcaciones.  
 * **Plataforma destino:** Xbox (mediante Modo Desarrollador ejecutando paquete UWP), con desarrollo en portátil Linux y compilación/empaquetado UWP automatizado en la nube mediante GitHub Actions (windows-latest).  
-* **Estado actual:** Fase de diseño preliminar. No se ha iniciado desarrollo ni código fuente.
+* **Estado actual:** En desarrollo. Los hitos 0 a 4 están en el juego; del hito 5 faltan las pruebas largas en consola (ver Sección 4.2).
 
 # **2\. Requisitos Iniciales Confirmados**
 
@@ -27,6 +27,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Modo manual / forzado:** Herramienta de anulación de parámetros ambientales para definir libremente viento, estado del mar, oleaje, precipitaciones y franja horaria.  
   * **Rachas y roles:** El viento sube hasta la racha prevista, afloja y rola unos grados.  
   * **Barcos reales:** Los que navegan de verdad por la zona según sus señales AIS (aisstream.io), con su nombre al pasar cerca y en la carta. Necesita una clave gratuita de cada jugador.
+  * **Piloto automático:** Mantiene el rumbo o el ángulo al viento aparente. Se apaga al girar la rueda, fondear o amarrar, y avisa si no puede mantener el rumbo.  
   * **Exceso de vela:** Con demasiada vela para el viento el barco escora de más y se frena, y el HUD aconseja tomar un rizo. Rizado a tiempo, mantiene su velocidad.
   * **Mar:** Mar de fondo cruzada con olas cortas de viento, borreguillos, estela y nubes que se mueven.  
   * **Tripulación y cabos:** El capitán lleva el timón y el motor y da las órdenes; el tripulante contesta y va al cabo que se maniobra: escotas, drizas, enrollador o ancla. Con el piloto automático, el capitán se sienta y vigila.  
@@ -59,7 +60,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
 
 # **3\. Estado de Decisiones (Bloques 1, 2 y 3 Completados)**
 
-Las decisiones de diseño correspondientes a los Bloques 1, 2 y 3 se encuentran completadas y confirmadas. La fase de diseño preliminar concluye con estos acuerdos, quedando el proyecto listo para pasar a la planificación de arquitectura de software y a la hoja de ruta del MVP.
+Las decisiones de diseño correspondientes a los Bloques 1, 2 y 3 se encuentran completadas y confirmadas. La tabla recoge esos acuerdos; el desarrollo sigue la hoja de ruta de la Sección 4.
 
 | Área de Decisión | Alternativas / Enfoque en Evaluación | Puntos Críticos a Resolver |
 | :---- | :---- | :---- |
@@ -79,7 +80,7 @@ Las decisiones de diseño correspondientes a los Bloques 1, 2 y 3 se encuentran 
 * **Input & Camera:** Integración con Unity Input System para mando de Xbox (timón en stick izquierdo, cámara orbital en stick derecho, gatillos para escota activa, LB/RB para selector, cruceta para drizas/rizos, A/B/X/Y para motor, ancla, vista y menú).  
 * **Environment & Weather:** Integración con Open-Meteo Marine API, sistema de caché local offline y panel de anulación manual (viento, rachas, ola, nubosidad, hora) para pruebas de condiciones extremas.  
 * **World & Bathymetry:** Cargador de datos locales editables (GeoJSON/JSON o malla de profundidades) para Port de Torredembarra y alrededores, balizamiento y control de calado.  
-* **UI & HUD:** Instrumentación básica en pantalla (rumbo, velocidad SOG/STW, viento real/aparente, escora, sonda/calado, estado de velas/rizos) y menú pre-navegación en puerto.
+* **UI & HUD:** Instrumentación básica en pantalla (rumbo, velocidad SOG/STW, viento real/aparente, escora, ángulo del timón, piloto automático, hora, sonda/calado, estado de velas/rizos), carta con los barcos reales, bocadillos de la tripulación y menú pre-navegación en puerto.
 
 ## **4.2 Hoja de Ruta por Hitos (MVP)**
 
