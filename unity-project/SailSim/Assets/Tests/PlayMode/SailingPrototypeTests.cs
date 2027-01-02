@@ -947,6 +947,38 @@ namespace SailSim.Tests.PlayMode
             }
         }
 
+        [UnityTest]
+        public IEnumerator Keyboard_SailsTheBoatWithoutAController()
+        {
+            InputSystem.RemoveDevice(pad);
+            var keys = InputSystem.AddDevice<Keyboard>();
+            try
+            {
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.Enter));
+                yield return null;
+                yield return null;
+                Assert.IsFalse(menu.IsOpen);
+                Assert.IsFalse(rigging.EngineEngaged);
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.M));
+                yield return null;
+                yield return null;
+                Assert.IsTrue(rigging.EngineEngaged);
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.D, Key.E));
+                yield return new WaitForSeconds(0.5f);
+                Assert.Greater(boat.RudderPosition, 0.2f);
+                Assert.Greater(rigging.EngineThrottle, 0.1f);
+                InputSystem.QueueStateEvent(keys, new KeyboardState(Key.Escape));
+                yield return null;
+                yield return null;
+                Assert.IsTrue(menu.IsOpen);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keys);
+                pad = InputSystem.AddDevice<Gamepad>();
+            }
+        }
+
         private IEnumerator SetUpAgain()
         {
             Time.timeScale = 1f;

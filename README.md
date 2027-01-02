@@ -58,6 +58,10 @@ Torredembarra comes with the game. Other ports are downloaded from a plain web s
 | **Menu** | Make fast to the pontoon alongside, or cast off |
 | **A / B / X / Y** | Engine, anchor, camera/zoom, weather/port menu |
 
+## PC Version
+
+Each build on `main` also makes `sail-pc-Linux` and `sail-pc-Windows`. Unpack one and run `SailSim` or `SailSim.exe`. An Xbox controller works as on the console, and without one the port menu lists the keys. The menu also has the graphics quality, full screen and quit. The files in the sections above go in `~/.config/unity3d/DefaultCompany/sail-simulator` on Linux and in `%USERPROFILE%\AppData\LocalLow\DefaultCompany\sail-simulator` on Windows.
+
 ## Repository Setup & CI/CD (Xbox UWP)
 
 The Unity project lives in `unity-project/SailSim` (open that folder in Unity Hub). Pull requests run the EditMode and PlayMode tests; every push to `main` (or manual trigger via *Actions*) uses `.github/workflows/build-xbox-uwp.yml` on `windows-latest` to export the Unity UWP solution and compile a sideloadable `.msix` / `.appx` package using MSBuild.

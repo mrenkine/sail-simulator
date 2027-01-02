@@ -126,12 +126,22 @@ namespace SailSim.UI
                 // Without a key it looks for the file again.
                 if (Ships != null) Ships.Shown = !Ships.Shown || Ships.Status == null;
             }));
+            if (PcSettings.IsPc) AddPcRows();
             rows.Add(new Row(() => $"{Localization.Pick("Logbook", "Bitácora")}: {LogbookText.Miles(logbook.Book.total.Miles)}",
                 _ => showLogbook = !showLogbook));
             rows.Add(new Row(() => $"{Localization.Pick("Port", "Puerto")}: {chosenPort.name}{PortNote()}", ChoosePort));
             // Named in both languages, so that it can be found from the wrong one.
             rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
                 _ => Localization.Current = Localization.Current == Language.English ? Language.Spanish : Language.English));
+        }
+
+        private void AddPcRows()
+        {
+            rows.Add(new Row(() => $"{Localization.Pick("Graphics", "Gráficos")}: {PcSettings.QualityName}", PcSettings.ChangeQuality));
+            rows.Add(new Row(() => $"{Localization.Pick("Screen", "Pantalla")}: " + (Screen.fullScreen
+                    ? Localization.Pick("full", "completa") : Localization.Pick("window", "ventana")),
+                _ => PcSettings.ToggleFullScreen()));
+            rows.Add(new Row(() => Localization.Pick("Quit the game", "Salir del juego"), _ => Application.Quit()));
         }
 
         private MarineWeatherSnapshot Weather => weatherProvider.ActiveSnapshot;
@@ -320,6 +330,13 @@ namespace SailSim.UI
             var controls = new GUIContent(BuildSidePanelText());
             Vector2 menuSize = style.CalcSize(menu);
             Vector2 controlsSize = style.CalcSize(controls);
+            float tooLarge = Mathf.Max(menuSize.y / (Screen.height * 0.97f), (menuSize.x + controlsSize.x) / (Screen.width * 0.95f));
+            if (tooLarge > 1f)
+            {
+                style.fontSize = Mathf.FloorToInt(style.fontSize / tooLarge);
+                menuSize = style.CalcSize(menu);
+                controlsSize = style.CalcSize(controls);
+            }
             float gap = style.fontSize;
             float height = Mathf.Max(menuSize.y, controlsSize.y);
             float left = (Screen.width - menuSize.x - gap - controlsSize.x) / 2f;
@@ -344,7 +361,8 @@ namespace SailSim.UI
         }
 
         /// <summary>The logbook if it has been opened, and the controls otherwise.</summary>
-        public string BuildSidePanelText() => showLogbook ? LogbookText.Build(logbook.Book) : BuildControlsText();
+        public string BuildSidePanelText() => showLogbook ? LogbookText.Build(logbook.Book)
+            : UnityEngine.InputSystem.Gamepad.current == null && PcSettings.IsPc ? PcSettings.BuildKeyboardText() : BuildControlsText();
 
         public static string BuildControlsText() => Localization.Pick(
             "<b>CONTROLS</b>\n\n" +

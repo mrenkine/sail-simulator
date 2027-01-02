@@ -70,6 +70,58 @@ jobs:
           name: playmode-test-results
           path: test-artifacts
 
+  build-pc:
+    name: PC ${{ matrix.name }}
+    needs: test-editmode
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux, target: StandaloneLinux64 }
+          - { name: Windows, target: StandaloneWindows64 }
+    steps:
+      - uses: actions/checkout@v4
+      # Lets the game show which build it is.
+      - name: Set the game version
+        run: |
+          sed -i -E "s/^(  bundleVersion: ).*/\11.0.$GITHUB_RUN_NUMBER/" "$PROJECT_PATH/ProjectSettings/ProjectSettings.asset"
+      - uses: game-ci/unity-builder@v6
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: ${{ env.PROJECT_PATH }}
+          targetPlatform: ${{ matrix.target }}
+          buildsPath: build
+          buildName: SailSim
+          versioning: None
+          allowDirtyBuild: true
+      # A tar keeps the permission to run the game.
+      - name: Pack
+        run: |
+          sudo chown -R "$USER" build
+          find build -name '*DoNotShip*' -prune -exec rm -r {} +
+          tar -czf "sail-pc-${{ matrix.name }}.tar.gz" -C "build/${{ matrix.target }}" .
+          ls -la "build/${{ matrix.target }}" *.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sail-pc-${{ matrix.name }}
+          path: ${{ matrix.target == 'StandaloneWindows64' && 'build/StandaloneWindows64' || 'sail-pc-Linux.tar.gz' }}
+      # Starts the real game on a virtual screen, goes aboard with the keyboard and takes pictures.
+      - name: Try the game
+        if: matrix.target == 'StandaloneLinux64'
+        timeout-minutes: 10
+        run: tools/try_pc_game.sh build/StandaloneLinux64
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.target == 'StandaloneLinux64'
+        with:
+          name: pc-pictures
+          path: pictures
+
   build-uwp:
     name: Xbox UWP package
     needs: test-editmode

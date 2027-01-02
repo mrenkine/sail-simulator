@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace SailSim.Input
 {
-    /// <summary>Reads the Xbox controller using the mapping confirmed in docs/sail.md.</summary>
+    /// <summary>Reads the Xbox controller using the mapping confirmed in docs/sail.md, and a keyboard as well on a PC.</summary>
     [DefaultExecutionOrder(-100)]
     public sealed class XboxSailInput : MonoBehaviour
     {
@@ -40,13 +40,13 @@ namespace SailSim.Input
 
         private void Update()
         {
-            Gamepad pad = Gamepad.current;
-            if (pad == null)
-            {
-                Clear();
-                return;
-            }
+            Clear();
+            if (Gamepad.current != null) ReadPad(Gamepad.current);
+            if (Keyboard.current != null) AddKeyboard(Keyboard.current);
+        }
 
+        private void ReadPad(Gamepad pad)
+        {
             RudderInput = ApplyDeadzone(pad.leftStick.x.ReadUnprocessedValue(), leftStickDeadzone);
             Vector2 orbit = pad.rightStick.ReadUnprocessedValue();
             float magnitude = orbit.magnitude;
@@ -67,6 +67,27 @@ namespace SailSim.Input
             MenuPressed = pad.buttonNorth.wasPressedThisFrame;
             SecurePressed = pad.selectButton.wasPressedThisFrame;
             MooringPressed = pad.startButton.wasPressedThisFrame;
+        }
+
+        private void AddKeyboard(Keyboard keys)
+        {
+            RudderInput = Mathf.Clamp(RudderInput + Axis(keys.dKey.isPressed, keys.aKey.isPressed), -1f, 1f);
+            SheetTrimDelta = Mathf.Clamp(SheetTrimDelta + Axis(keys.eKey.isPressed, keys.qKey.isPressed), -1f, 1f);
+            CameraOrbitDelta = Vector2.ClampMagnitude(CameraOrbitDelta + new Vector2(
+                Axis(keys.lKey.isPressed, keys.jKey.isPressed), Axis(keys.iKey.isPressed, keys.kKey.isPressed)), 1f);
+            if (HalyardDelta == 0f) HalyardDelta = Axis(keys.upArrowKey.isPressed, keys.downArrowKey.isPressed);
+            if (HalyardStep == 0) HalyardStep = Axis(keys.upArrowKey.wasPressedThisFrame, keys.downArrowKey.wasPressedThisFrame);
+            if (ReefStep == 0) ReefStep = Axis(keys.leftArrowKey.wasPressedThisFrame, keys.rightArrowKey.wasPressedThisFrame);
+            if (SheetCycleStep == 0 && keys.tabKey.wasPressedThisFrame) SheetCycleStep = keys.shiftKey.isPressed ? -1 : 1;
+            AmidshipsPressed |= keys.sKey.wasPressedThisFrame;
+            AutopilotPressed |= keys.pKey.wasPressedThisFrame;
+            // Enter only accepts in menus, so that it can't start the engine by accident.
+            EnginePressed |= keys.mKey.wasPressedThisFrame || (Time.timeScale == 0f && keys.enterKey.wasPressedThisFrame);
+            AnchorPressed |= keys.fKey.wasPressedThisFrame;
+            ViewPressed |= keys.vKey.wasPressedThisFrame;
+            MenuPressed |= keys.escapeKey.wasPressedThisFrame;
+            SecurePressed |= keys.hKey.wasPressedThisFrame;
+            MooringPressed |= keys.tKey.wasPressedThisFrame;
         }
 
         /// <summary>Ignores small inputs and rescales the rest so that output still starts at zero.</summary>
