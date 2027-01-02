@@ -878,5 +878,37 @@ namespace SailSim.Tests.PlayMode
             yield return null;
             Assert.AreEqual(0, ships.Visible.Count);
         }
+
+        [UnityTest]
+        public IEnumerator Gybing_IsGentleWithTheMainSheetedInAndSlamsWithItOut([Values(false, true)] bool sheetedIn)
+        {
+            StartSailing();
+            Time.timeScale = 1f;
+            MarineWeatherSnapshot wind = Weather.ActiveSnapshot;
+            wind.windSpeedKnots = wind.gustSpeedKnots = 20f;
+            wind.waveHeightMeters = 0f;
+            Weather.SetManualWeather(wind);
+            var body = boat.GetComponent<Rigidbody>();
+            // Broad reaching with the wind over the starboard quarter.
+            body.rotation = Quaternion.Euler(0f, wind.windDirectionDeg - 160f, 0f);
+            rigging.AdjustActiveSheet(sheetedIn ? -0.42f : 0.5f);
+            yield return new WaitForSeconds(5f);
+            Assert.AreEqual(1, boat.LeewardSide);
+            float hardest = 0f, mostHeel = 0f;
+            boat.BoomStopped += speed => hardest = Mathf.Max(hardest, speed);
+            // Turns slowly through the wind, as a helmsman would.
+            float heading = body.rotation.eulerAngles.y;
+            for (float t = 0f; t < 10f; t += Time.fixedDeltaTime)
+            {
+                heading -= 6f * Time.fixedDeltaTime;
+                body.MoveRotation(Quaternion.Euler(body.rotation.eulerAngles.x, heading, body.rotation.eulerAngles.z));
+                mostHeel = Mathf.Max(mostHeel, Mathf.Abs(boat.HeelAngleDeg));
+                yield return new WaitForFixedUpdate();
+            }
+            Report($"gybe, sheeted in {sheetedIn}: boom stopped at {hardest:0} deg/s, most heel {mostHeel:0}");
+            Assert.AreEqual(-1, boat.LeewardSide, "Should be on the other tack.");
+            if (sheetedIn) Assert.Less(hardest, 70f);
+            else Assert.Greater(hardest, 110f);
+        }
     }
 }

@@ -35,8 +35,8 @@ namespace SailSim.Core
         private Rigidbody body;
         private AuxiliaryEngine engine;
         private SailAerodynamicState sailState;
-        private readonly SailSwing mainSwing = new();
-        private readonly SailSwing headSwing = new();
+        private readonly SailSwing mainSwing = SailSwing.Mainsail();
+        private readonly SailSwing headSwing = SailSwing.Headsail();
         private bool goingAmidships;
         private float averageHeelDeg;
         private Vector2 backedMain;
@@ -46,6 +46,8 @@ namespace SailSim.Core
         private const float HeadsailLeverMeters = 3f;
         private const float MainsailLeverMeters = -1.5f;
         private const float SailHeightMeters = 6.5f;
+        // With less hold than this in a working breeze, a small change of course or a roll takes the boom across.
+        private const float LooseHold = 0.3f, WorkingBreezeKnots = 6f;
         // Turning the wheel from amidships to hard over takes a little over a second.
         private const float RudderTravelPerSecond = 0.8f;
         // Turning the wheel this fast takes it over from the autopilot. Less than that may be a worn stick.
@@ -135,9 +137,9 @@ namespace SailSim.Core
             float headsailAreaRatio = SailAerodynamics.GetHeadsailAreaRatio(
                 riggingController != null ? riggingController.SetHeadsail : SailSelection.Genoa, apparentWindAngleDeg);
 
-            UpdateTrim();
             float mainArea = mainsailHoist * SailAerodynamics.GetReefAreaMultiplier(reefLevel) * SailAerodynamics.MainsailAreaRatio;
             float headArea = headsailHoist * headsailAreaRatio;
+            UpdateTrim(mainArea * referenceSailAreaM2, headArea * referenceSailAreaM2);
             backedMain = BackedForce(Mainsail, mainArea, riggingController != null ? riggingController.MainsailTrim : 0f);
             backedHead = BackedForce(Headsail, headArea, riggingController != null ? riggingController.HeadsailTrim : 0f);
 
@@ -162,15 +164,20 @@ namespace SailSim.Core
             Overpowered = sailState.effectiveSailAreaRatio > 0f &&
                 averageHeelDeg > (Overpowered ? NoLongerOverpoweredDeg : OverpoweredDeg);
             // Only a mainsail that is up and free to swing can gybe.
-            accidentalJibeRisk = sailState.accidentalJibeRisk &&
+            bool barelyHeld = mainSwing.Hold < LooseHold && Mathf.Abs(apparentWindAngleDeg) > 90f && apparentWindSpeedKnots > WorkingBreezeKnots;
+            accidentalJibeRisk = (sailState.accidentalJibeRisk || barelyHeld) &&
                 (riggingController == null || (riggingController.MainsailHoist > 0.1f && !riggingController.MainsailSecured));
         }
 
         private float Efficiency(float trim) => SailAerodynamics.ComputeTrimEfficiency(apparentWindAngleDeg, trim);
 
-        private void UpdateTrim()
+        private void UpdateTrim(float mainAreaM2, float headAreaM2)
         {
             int side = SailTrim.LeewardSide(LeewardSide, apparentWindAngleDeg);
+            // With the wind aft, the boat is on the other tack once the boom has crossed and not before.
+            bool boomSwings = mainAreaM2 > 1f && riggingController != null && !riggingController.MainsailSecured && !riggingController.MainsailBacked;
+            if (boomSwings && LeewardSide != 0 && Mathf.Abs(apparentWindAngleDeg) > 90f)
+                side = Mathf.Abs(mainSwing.AngleDeg) < 2f ? LeewardSide : mainSwing.AngleDeg > 0f ? 1 : -1;
             if (riggingController == null)
             {
                 LeewardSide = side;
@@ -180,14 +187,25 @@ namespace SailSim.Core
             if (LeewardSide != 0 && side != LeewardSide) riggingController.WindCrossed();
             LeewardSide = side;
             if (Mathf.Abs(apparentWindAngleDeg) < WingOnWingDeg) riggingController.LetGoOfBackedSails();
-            Mainsail = Swing(mainSwing, riggingController.MainsailTrim, riggingController.MainsailBacked, riggingController.MainsailSecured, out float boomSpeed);
-            Headsail = Swing(headSwing, riggingController.HeadsailTrim, riggingController.HeadsailBacked, riggingController.HeadsailSecured, out _);
-            if (boomSpeed > 0f) BoomStopped?.Invoke(boomSpeed);
+            Mainsail = Swing(mainSwing, mainAreaM2, riggingController.MainsailTrim, riggingController.MainsailBacked, riggingController.MainsailSecured, out float boomSpeed);
+            Headsail = Swing(headSwing, headAreaM2, riggingController.HeadsailTrim, riggingController.HeadsailBacked, riggingController.HeadsailSecured, out _);
+            if (boomSpeed <= 0f) return;
+            // The sheet passes the swing on to the boat and turns it.
+            body.AddTorque(Vector3.up * mainSwing.StopImpulse, ForceMode.Impulse);
+            BoomStopped?.Invoke(boomSpeed);
         }
 
-        private SailTrimState Swing(SailSwing sail, float trim, bool backed, bool held, out float stoppedAt) => sail.Step(
-            Time.fixedDeltaTime, SailTrim.Evaluate(trim, backed, apparentWindAngleDeg, LeewardSide),
-            SailTrim.SheetLimitDeg(trim), apparentWindSpeedKnots, apparentWindAngleDeg, LeewardSide, held, out stoppedAt);
+        private SailTrimState Swing(SailSwing sail, float areaM2, float trim, bool backed, bool held, out float stoppedAt)
+        {
+            // Rolling carries the sails through the air, so in a seaway the wind comes and goes from side to side.
+            float rolling = Vector3.Dot(body.angularVelocity, transform.forward) * SailHeightMeters / HullDynamics.KnotsToMetersPerSecond;
+            float angle = apparentWindAngleDeg * Mathf.Deg2Rad;
+            float ahead = apparentWindSpeedKnots * Mathf.Cos(angle), starboard = apparentWindSpeedKnots * Mathf.Sin(angle) - rolling;
+            return sail.Step(
+                Time.fixedDeltaTime, SailTrim.Evaluate(trim, backed, apparentWindAngleDeg, LeewardSide), SailTrim.SheetLimitDeg(trim), areaM2,
+                Mathf.Sqrt(ahead * ahead + starboard * starboard), Mathf.Atan2(starboard, ahead) * Mathf.Rad2Deg, heelAngleDeg,
+                LeewardSide, held, out stoppedAt);
+        }
 
         private Vector2 BackedForce(SailTrimState sail, float areaRatio, float trim) => sail.Backed
             ? SailTrim.BackedForce(
