@@ -20,14 +20,13 @@ namespace SailSim.Career
         private Mooring mooring;
         private WeatherProvider weather;
         private DayNight dayNight;
+        private string savePath;
         private float sinceSaved;
         private bool wasMoored;
 
         /// <summary>Gives the miles in all.</summary>
         public event Action<int> MilestoneReached;
         public Logbook Book { get; private set; }
-
-        private static string SavePath => FilePath ?? Path.Combine(Application.persistentDataPath, "logbook.json");
 
         private void Awake()
         {
@@ -36,9 +35,10 @@ namespace SailSim.Career
             mooring = GetComponent<Mooring>();
             weather = FindAnyObjectByType<WeatherProvider>();
             dayNight = FindAnyObjectByType<DayNight>();
+            savePath = FilePath ?? Path.Combine(Application.persistentDataPath, "logbook.json");
             try
             {
-                Book = SaveFile.Read(SavePath, Logbook.FromJson);
+                Book = SaveFile.Read(savePath, Logbook.FromJson);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
@@ -93,7 +93,7 @@ namespace SailSim.Career
             if (Book == null) return;
             try
             {
-                SaveFile.Write(SavePath, Book.ToJson());
+                SaveFile.Write(savePath, Book.ToJson());
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
