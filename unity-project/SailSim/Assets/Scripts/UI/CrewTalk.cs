@@ -33,6 +33,11 @@ namespace SailSim.UI
             this.grounding = grounding;
         }
 
+        /// <summary>The logbook has reached a round number of miles.</summary>
+        public void Celebrate(int miles) => Warn(
+            miles == 1 ? "Our first mile, skipper!" : $"{miles} miles in the logbook, skipper!",
+            miles == 1 ? "¡Nuestra primera milla, capitán!" : $"¡{miles} millas en la bitácora, capitán!");
+
         public string Speaking(out bool skipper) => chat.Speaking(Time.time, out skipper);
 
         /// <summary>The menu is open. What changes there isn't an order.</summary>

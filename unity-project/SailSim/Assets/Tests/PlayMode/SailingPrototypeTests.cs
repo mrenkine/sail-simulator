@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using SailSim.Boat;
+using SailSim.Career;
 using SailSim.Core;
 using SailSim.Environment;
 using SailSim.Sound;
@@ -909,6 +910,51 @@ namespace SailSim.Tests.PlayMode
             Assert.AreEqual(-1, boat.LeewardSide, "Should be on the other tack.");
             if (sheetedIn) Assert.Less(hardest, 70f);
             else Assert.Greater(hardest, 110f);
+        }
+
+        [UnityTest]
+        public IEnumerator Logbook_CountsTheMilesAndRemembersThem()
+        {
+            LogbookKeeper.FilePath = System.IO.Path.Combine(Application.temporaryCachePath, "test_logbook.json");
+            try
+            {
+                foreach (string end in new[] { "", ".bak" }) System.IO.File.Delete(LogbookKeeper.FilePath + end);
+                yield return SetUpAgain();
+                var keeper = boat.GetComponent<LogbookKeeper>();
+                Assert.AreEqual(0.0, keeper.Book.total.Miles);
+                StartSailing();
+                Vector3 from = boat.transform.position;
+                yield return new WaitForSeconds(60f);
+                double straight = Vector3.Distance(from, boat.transform.position) / 1852.0;
+                Assert.AreEqual(straight, keeper.Book.current.Miles, straight * 0.1 + 0.002);
+                Assert.AreEqual(0.0, keeper.Book.current.motorMiles);
+                Report($"logbook {keeper.Book.current.Miles:0.000} M, straight {straight:0.000} M");
+
+                rigging.ToggleEngine();
+                rigging.AdjustThrottle(0.8f);
+                yield return new WaitForSeconds(20f);
+                Assert.Greater(keeper.Book.current.motorMiles, 0.01);
+                menu.Open();
+                StringAssert.Contains(Localization.Pick("CONTROLS", "CONTROLES"), menu.BuildSidePanelText());
+                double miles = keeper.Book.total.Miles;
+                yield return SetUpAgain();
+                Assert.AreEqual(miles, boat.GetComponent<LogbookKeeper>().Book.total.Miles, 0.02);
+                Assert.AreEqual(1, boat.GetComponent<LogbookKeeper>().Book.trips.Count);
+            }
+            finally
+            {
+                LogbookKeeper.FilePath = null;
+            }
+        }
+
+        private IEnumerator SetUpAgain()
+        {
+            Time.timeScale = 1f;
+            yield return SceneManager.LoadSceneAsync("SailingPrototype");
+            boat = Object.FindAnyObjectByType<PhysicsEngine>();
+            rigging = boat.GetComponent<RiggingController>();
+            menu = boat.GetComponent<HarborMenu>();
+            yield return null;
         }
     }
 }

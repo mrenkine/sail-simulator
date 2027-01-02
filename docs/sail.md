@@ -27,6 +27,7 @@ Documento vivo de especificación técnica y de diseño. Este archivo centraliza
   * **Modo manual / forzado:** Herramienta de anulación de parámetros ambientales para definir libremente viento, estado del mar, oleaje, precipitaciones y franja horaria.  
   * **Rachas y roles:** El viento sube hasta la racha prevista, afloja y rola unos grados.  
   * **Barcos reales:** Los que navegan de verdad por la zona según sus señales AIS (aisstream.io), con su nombre al pasar cerca y en la carta. Necesita una clave gratuita de cada jugador.
+  * **Bitácora:** Cada salida, de soltar amarras a volver a amarrar, con sus millas a vela y a motor. Se guarda en la consola y se abre desde el menú de puerto.  
   * **Piloto automático:** Mantiene el rumbo o el ángulo al viento aparente. Se apaga al girar la rueda, fondear o amarrar, y avisa si no puede mantener el rumbo.  
   * **Exceso de vela:** Con demasiada vela para el viento el barco escora de más y se frena, y el HUD aconseja tomar un rizo. Rizado a tiempo, mantiene su velocidad.
   * **Mar:** Mar de fondo cruzada con olas cortas de viento, borreguillos, estela y nubes que se mueven.  

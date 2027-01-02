@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using SailSim.Boat;
+using SailSim.Career;
 using SailSim.Core;
 using SailSim.Environment;
 using SailSim.Input;
@@ -33,6 +34,8 @@ namespace SailSim.UI
         private readonly List<Row> rows = new List<Row>();
         private Mooring mooring;
         private LiveShips liveShips;
+        private LogbookKeeper logbook;
+        private bool showLogbook;
         private Vector3 startPosition;
         private Quaternion startRotation;
         private int selected;
@@ -47,6 +50,7 @@ namespace SailSim.UI
         private void Awake()
         {
             mooring = boat.GetComponent<Mooring>();
+            logbook = boat.gameObject.AddComponent<LogbookKeeper>();
             startPosition = boat.position;
             startRotation = boat.rotation;
 
@@ -111,6 +115,8 @@ namespace SailSim.UI
                 // Without a key it looks for the file again.
                 if (Ships != null) Ships.Shown = !Ships.Shown || Ships.Status == null;
             }));
+            rows.Add(new Row(() => $"{Localization.Pick("Logbook", "Bitácora")}: {LogbookText.Miles(logbook.Book.total.Miles)}",
+                _ => showLogbook = !showLogbook));
             // Named in both languages, so that it can be found from the wrong one.
             rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
                 _ => Localization.Current = Localization.Current == Language.English ? Language.Spanish : Language.English));
@@ -142,6 +148,8 @@ namespace SailSim.UI
         {
             IsOpen = true;
             selected = 0;
+            showLogbook = false;
+            logbook.Save();
             boatInput.enabled = false;
             Time.timeScale = 0f;
         }
@@ -168,6 +176,7 @@ namespace SailSim.UI
                 boat.position = startPosition;
                 boat.rotation = startRotation;
             }
+            logbook.GoAboard();
             HasSailed = true;
             Close();
         }
@@ -236,7 +245,7 @@ namespace SailSim.UI
             style.fontSize = Mathf.Max(14, Screen.height / 42);
 
             var menu = new GUIContent(BuildMenuText());
-            var controls = new GUIContent(BuildControlsText());
+            var controls = new GUIContent(BuildSidePanelText());
             Vector2 menuSize = style.CalcSize(menu);
             Vector2 controlsSize = style.CalcSize(controls);
             float gap = style.fontSize;
@@ -257,10 +266,13 @@ namespace SailSim.UI
                 "\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
             if (HasSailed) text.Append(Localization.Pick("\nY: back to sailing", "\nY: seguir navegando"));
             text.Append(Localization.Pick(
-                "\n\nDepths: ICGC (CC BY 4.0)\nHarbour, town and lights: © OpenStreetMap contributors (ODbL)\nHills: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   and © Airbus Defence and Space GmbH 2014-2018, provided under\n   COPERNICUS by the European Union and ESA; all rights reserved\nWeather: Open-Meteo (CC BY 4.0)  Ships: aisstream.io\nNot for navigation.\nVersion ",
-                "\n\nProfundidades: ICGC (CC BY 4.0)\nPuerto, pueblo y luces: © colaboradores de OpenStreetMap (ODbL)\nRelieve: producido con Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   y © Airbus Defence and Space GmbH 2014-2018, facilitado por\n   COPERNICUS (Unión Europea y ESA); todos los derechos reservados\nMeteo: Open-Meteo (CC BY 4.0)  Barcos: aisstream.io\nNo apto para la navegación real.\nVersión "));
+                "\n\nDepths: ICGC (CC BY 4.0)\nHarbour, town and lights: © OpenStreetMap contributors (ODbL)\nHills: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   and © Airbus Defence and Space GmbH 2014-2018, provided under\n   COPERNICUS by the European Union and ESA; all rights reserved\nWeather: Open-Meteo (CC BY 4.0)  Ships: aisstream.io\nNot for navigation.  Version ",
+                "\n\nProfundidades: ICGC (CC BY 4.0)\nPuerto, pueblo y luces: © colaboradores de OpenStreetMap (ODbL)\nRelieve: producido con Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   y © Airbus Defence and Space GmbH 2014-2018, facilitado por\n   COPERNICUS (Unión Europea y ESA); todos los derechos reservados\nMeteo: Open-Meteo (CC BY 4.0)  Barcos: aisstream.io\nNo apto para la navegación real.  Versión "));
             return text.Append(Application.version).ToString();
         }
+
+        /// <summary>The logbook if it has been opened, and the controls otherwise.</summary>
+        public string BuildSidePanelText() => showLogbook ? LogbookText.Build(logbook.Book) : BuildControlsText();
 
         public static string BuildControlsText() => Localization.Pick(
             "<b>CONTROLS</b>\n\n" +

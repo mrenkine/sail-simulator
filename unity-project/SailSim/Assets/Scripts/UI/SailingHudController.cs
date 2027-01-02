@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using SailSim.Boat;
+using SailSim.Career;
 using SailSim.Core;
 using SailSim.Environment;
 using SailSim.Input;
@@ -55,6 +56,8 @@ namespace SailSim.UI
         private const float NameWithinMeters = 1500f, ShipCloseMeters = 250f;
         private readonly Label[] shipNames = new Label[4];
         private LiveShips liveShips;
+        private LogbookKeeper logbook;
+        private Label trip;
 
         private void Start()
         {
@@ -73,6 +76,8 @@ namespace SailSim.UI
             liveShips = FindAnyObjectByType<LiveShips>();
             crew = physicsEngine.GetComponentInChildren<Crew>();
             talk = new CrewTalk(physicsEngine, rigging, anchor, mooring, grounding);
+            logbook = physicsEngine.GetComponent<LogbookKeeper>();
+            logbook.MilestoneReached += talk.Celebrate;
             bubble = Gauge.CreateLabel(24f, Gauge.Text);
             bubble.style.backgroundColor = Gauge.Panel;
             bubble.style.paddingLeft = bubble.style.paddingRight = 14f;
@@ -90,6 +95,7 @@ namespace SailSim.UI
             winds.Add(trueWind = Gauge.CreateLabel(21f, Gauge.Blue));
             winds.Add(gusts = Gauge.CreateLabel(19f, Gauge.Muted));
             winds.Add(clock = Gauge.CreateLabel(19f, Gauge.Muted));
+            winds.Add(trip = Gauge.CreateLabel(19f, Gauge.Muted));
 
             Place(headingTape = new HeadingTape(), left: 960f - 310f, top: MarginY);
             warnings = Gauge.CreateLabel(32f, Gauge.Red);
@@ -206,6 +212,7 @@ namespace SailSim.UI
             gusts.text = Localization.Format(
                 $"Gusts to {weather.gustSpeedKnots:0} kn", $"Rachas de {weather.gustSpeedKnots:0} kn");
             clock.text = Localization.Pick("Time", "Hora") + "  " + HarborMenu.Clock(weather.localHourOfDay);
+            trip.text = Localization.Pick("Trip", "Salida") + "  " + LogbookText.Miles(logbook.Book.current?.Miles ?? 0.0);
             headingTape.Set(heading);
             inclinometer.Set(physicsEngine.HeelAngleDeg, physicsEngine.LeewayAngleDeg);
             bool steering = physicsEngine.Autopilot.Mode != AutopilotMode.Off;

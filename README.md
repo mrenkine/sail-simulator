@@ -16,6 +16,7 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 - **Harbour and coast:** The real pontoons, quays, breakwaters, streets and buildings of Torredembarra, with moored boats, the lighthouse and the hills behind. The breakwaters keep the waves out.
 - **Reefing:** With too much sail for the wind the boat heels over and slows down, and the HUD suggests a reef. Reefed in time, she keeps her speed.
 - **Real ships:** Ships that are really sailing between Tarragona and Calafell, from their AIS reports, with their names nearby and on the chart. It needs a free key, see below.
+- **Logbook:** Every trip, from casting off to mooring again, with its miles under sail and under engine. It is kept on the console and opens from the port menu.
 - **Autopilot:** Keeps the heading or the angle to the apparent wind. Turning the wheel, anchoring or berthing switches it off, and it warns when it can't hold the course.
 - **Berthing:** Start tied up at a pontoon with the sails down, cast off, and tie up again on return. Pontoons, other boats and the shore stop the hull.
 - **Weather:**
