@@ -58,7 +58,6 @@ namespace SailSim.World
         private static readonly Color Black = new(0.05f, 0.05f, 0.05f);
         private static readonly Color Yellow = new(1f, 0.8f, 0.05f);
 
-        [SerializeField] private string fileName = "torredembarra_seamarks.json";
         [SerializeField] private BathymetryLoader bathymetry;
         [SerializeField] private Material bodyMaterial;
         [SerializeField] private Material lightMaterial;
@@ -74,7 +73,7 @@ namespace SailSim.World
 
         private void Awake()
         {
-            string path = Path.Combine(Application.streamingAssetsPath, "Seamarks", fileName);
+            string path = PortLibrary.PathOf(PortFile.Seamarks);
             if (!File.Exists(path))
             {
                 Debug.LogWarning($"No seamarks at {path}.");

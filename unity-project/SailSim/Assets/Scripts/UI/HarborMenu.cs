@@ -7,6 +7,7 @@ using SailSim.Environment;
 using SailSim.Input;
 using SailSim.World;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace SailSim.UI
 {
@@ -35,6 +36,10 @@ namespace SailSim.UI
         private Mooring mooring;
         private LiveShips liveShips;
         private LogbookKeeper logbook;
+        private PortDownloader portServer;
+        private PortInfo chosenPort;
+        // What was chosen for the trip, kept while the scene of another port is loaded.
+        private static HarborLoadoutConfig carriedLoadout;
         private bool showLogbook;
         private Vector3 startPosition;
         private Quaternion startRotation;
@@ -51,12 +56,18 @@ namespace SailSim.UI
         {
             mooring = boat.GetComponent<Mooring>();
             logbook = boat.gameObject.AddComponent<LogbookKeeper>();
+            portServer = gameObject.AddComponent<PortDownloader>();
+            chosenPort = PortLibrary.Current;
+            if (carriedLoadout != null) loadout = carriedLoadout;
+            carriedLoadout = null;
+            if (chosenPort.startXZ != null)
+                boat.position = boat.transform.position = new Vector3(chosenPort.startXZ[0], boat.position.y, chosenPort.startXZ[1]);
             startPosition = boat.position;
             startRotation = boat.rotation;
 
-            rows.Add(new Row(() => Localization.Pick("Go aboard", "Embarcar"), _ => GoAboard()));
+            rows.Add(new Row(GoText, _ => Go()));
             rows.Add(new Row(() => $"{Localization.Pick("Start", "Salida")}: " + (StartAtBerth
-                    ? Localization.Pick("berth in Torredembarra", "amarre en Torredembarra")
+                    ? Localization.Pick("berth in ", "amarre en ") + PortLibrary.Current.name
                     : Localization.Pick("open water, sails up", "mar abierto, a vela")),
                 _ => StartAtBerth = !StartAtBerth));
             foreach (SailSelection sail in Enum.GetValues(typeof(SailSelection)))
@@ -117,6 +128,7 @@ namespace SailSim.UI
             }));
             rows.Add(new Row(() => $"{Localization.Pick("Logbook", "Bitácora")}: {LogbookText.Miles(logbook.Book.total.Miles)}",
                 _ => showLogbook = !showLogbook));
+            rows.Add(new Row(() => $"{Localization.Pick("Port", "Puerto")}: {chosenPort.name}{PortNote()}", ChoosePort));
             // Named in both languages, so that it can be found from the wrong one.
             rows.Add(new Row(() => $"Language / Idioma: {Localization.Pick("English", "Español")}",
                 _ => Localization.Current = Localization.Current == Language.English ? Language.Spanish : Language.English));
@@ -202,6 +214,66 @@ namespace SailSim.UI
             WeatherStatus.OfflineUnchanged => Localization.Pick("offline, unchanged", "sin conexión, sin cambios"),
             _ => "manual"
         };
+
+        /// <summary>The ports on the console and then the ones that the server adds.</summary>
+        private List<PortInfo> Ports()
+        {
+            List<PortInfo> ports = PortLibrary.Installed();
+            foreach (PortInfo offered in portServer.Offered)
+                if (!ports.Exists(port => port.id == offered.id)) ports.Add(offered);
+            return ports;
+        }
+
+        private void ChoosePort(int step)
+        {
+            if (portServer.Progress != null) return;
+            List<PortInfo> ports = Ports();
+            int at = Mathf.Max(0, ports.FindIndex(port => port.id == chosenPort.id));
+            chosenPort = ports[(at + step + ports.Count) % ports.Count];
+        }
+
+        /// <summary>The one on the server if the console lacks it or has an older version.</summary>
+        private PortInfo ToDownload()
+        {
+            foreach (PortInfo offered in portServer.Offered)
+                if (offered.id == chosenPort.id)
+                    return PortLibrary.Installed().Exists(port => port.id == offered.id && port.version == offered.version) ? null : offered;
+            return null;
+        }
+
+        private string PortNote()
+        {
+            if (portServer.Progress is { } progress) return Localization.Pick("  downloading ", "  descargando ") + $"{progress * 100f:0} %";
+            if (portServer.LastFailed) return Localization.Pick("  download failed", "  no se pudo descargar");
+            if (ToDownload() is { } port) return Localization.Format($"  to download, {port.Bytes / 1e6:0.0} MB", $"  por descargar, {port.Bytes / 1e6:0.0} MB");
+            return portServer.Status switch
+            {
+                PortServerStatus.Connecting => Localization.Pick("  looking for more...", "  buscando más..."),
+                PortServerStatus.Unreachable => Localization.Pick("  server not found", "  servidor no encontrado"),
+                _ => ""
+            };
+        }
+
+        private bool Travelling => chosenPort.id != PortLibrary.Current.id || ToDownload() != null;
+
+        private string GoText() => Travelling
+            ? Localization.Pick("Go to ", "Ir a ") + chosenPort.name
+            : Localization.Pick("Go aboard", "Embarcar");
+
+        private void Go()
+        {
+            if (portServer.Progress != null) return;
+            if (!Travelling) GoAboard();
+            else if (ToDownload() is { } port) portServer.Download(port, () => Travel(port));
+            else Travel(chosenPort);
+        }
+
+        private void Travel(PortInfo port)
+        {
+            PortLibrary.Current = port;
+            carriedLoadout = loadout;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
 
         private LiveShips Ships => liveShips != null ? liveShips : liveShips = FindAnyObjectByType<LiveShips>();
 

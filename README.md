@@ -36,6 +36,14 @@ A high-realism sailing simulator built in Unity (C#), focused on hydrodynamic an
 
 Only ships that send AIS and are heard by a volunteer's receiver appear, so many small boats don't. They can't be collided with. Not for navigation.
 
+### More ports
+
+Torredembarra comes with the game. Other ports are downloaded from a plain web server, such as one on a laptop at home, and then stay on the console.
+
+1. Put the ports in a folder with an `index.json` and a folder for each port, and serve it: `python3 -m http.server 8000 --directory <folder>`. Only do this on your home network.
+2. Save the address, such as `http://192.168.1.20:8000`, in a text file called `ports_server.txt`, next to `aisstream_key.txt` (see above).
+3. In the port menu, choose it in **Port** and then **Go to**.
+
 ## Xbox Controller Mapping
 
 | Control | Action |

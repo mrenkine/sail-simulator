@@ -37,9 +37,7 @@ namespace SailSim.World
 
     public sealed class BathymetryLoader : MonoBehaviour
     {
-        [SerializeField] private string bathymetryFileName = "torredembarra_bathymetry.json";
         [SerializeField] private float defaultDepthMeters = 12f;
-        [SerializeField] private string hillsFileName = "torredembarra_hills.json";
         private BathymetryDataset activeDataset;
 
         /// <summary>The land around the charted area, on a coarse grid.</summary>
@@ -49,11 +47,11 @@ namespace SailSim.World
 
         private void Awake()
         {
-            string path = Path.Combine(Application.streamingAssetsPath, "Bathymetry", bathymetryFileName);
+            string path = PortLibrary.PathOf(PortFile.Bathymetry);
             if (File.Exists(path)) LoadBathymetry(File.ReadAllText(path));
             else Debug.LogWarning($"No bathymetry at {path}; using {defaultDepthMeters} m everywhere.");
 
-            path = Path.Combine(Application.streamingAssetsPath, "Harbour", hillsFileName);
+            path = PortLibrary.PathOf(PortFile.Hills);
             if (File.Exists(path)) Hills = JsonConvert.DeserializeObject<BathymetryGridData>(File.ReadAllText(path));
         }
 

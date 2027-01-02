@@ -12,12 +12,13 @@ namespace SailSim.World
     public sealed class AisStreamSource : IShipSource
     {
         private const string Service = "wss://stream.aisstream.io/v0/stream";
-        // From Tarragona's anchorage to beyond Calafell, which is about as far as the camera sees.
-        private const double South = 41.00, West = 1.22, North = 41.25, East = 1.60;
+        // About as far as the camera sees from the port.
+        private const double LatitudeMargin = 0.125, LongitudeMargin = 0.19;
         private const int MostWaiting = 2000, FirstRetrySeconds = 15, LastRetrySeconds = 300;
 
         private readonly string key;
         private readonly Uri address;
+        private readonly double latitude, longitude;
         private readonly ConcurrentQueue<string> messages = new();
         private readonly CancellationTokenSource stop = new();
         private volatile ShipSourceStatus status = ShipSourceStatus.Connecting;
@@ -29,6 +30,8 @@ namespace SailSim.World
         {
             this.key = key;
             this.address = new Uri(address);
+            latitude = PortLibrary.Current.latitude;
+            longitude = PortLibrary.Current.longitude;
             Task.Run(Listen);
         }
 
@@ -45,7 +48,8 @@ namespace SailSim.World
                 {
                     using var socket = new ClientWebSocket();
                     await socket.ConnectAsync(address, stop.Token);
-                    byte[] hello = Encoding.UTF8.GetBytes(AisMessages.Subscription(key, South, West, North, East));
+                    byte[] hello = Encoding.UTF8.GetBytes(AisMessages.Subscription(
+                        key, latitude - LatitudeMargin, longitude - LongitudeMargin, latitude + LatitudeMargin, longitude + LongitudeMargin));
                     await socket.SendAsync(new ArraySegment<byte>(hello), WebSocketMessageType.Text, true, stop.Token);
                     while (await Receive(socket) is { } json)
                     {

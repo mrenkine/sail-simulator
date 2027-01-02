@@ -94,7 +94,6 @@ namespace SailSim.World
         /// <summary>The visitors' berth: metres from the outer end of the first pontoon to the middle of the boat.</summary>
         private const float BerthFromEnd = 16f, BerthLength = 46f;
 
-        [SerializeField] private string fileName = "torredembarra_harbour.json";
         [SerializeField] private BathymetryLoader bathymetry;
         [SerializeField] private WaterSurface water;
         [SerializeField] private Material material;
@@ -114,7 +113,7 @@ namespace SailSim.World
 
         private void Awake()
         {
-            string path = Path.Combine(Application.streamingAssetsPath, "Harbour", fileName);
+            string path = PortLibrary.PathOf(PortFile.Harbour);
             if (!File.Exists(path))
             {
                 Debug.LogWarning($"No harbour at {path}.");

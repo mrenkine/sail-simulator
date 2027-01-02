@@ -3,11 +3,9 @@ using UnityEngine;
 
 namespace SailSim.World
 {
-    /// <summary>Turns latitude and longitude into the game's coordinates, which are metres of UTM zone 31 from the chart's origin.</summary>
+    /// <summary>Turns latitude and longitude into the game's coordinates, which are metres of UTM zone 31 from the port's origin.</summary>
     public static class GeoPosition
     {
-        // The same origin as in tools/import_bathymetry.py.
-        private const double OriginEast = 365651, OriginNorth = 4554594;
         private const double Radius = 6378137, Flattening = 1 / 298.257222101, Scale = 0.9996, CentralLongitude = 3;
 
         public static Vector2 ToWorld(double latitude, double longitude)
@@ -23,7 +21,8 @@ namespace SailSim.World
             double east = 500000 + Scale * n * (a + (1 - t + c) * a3 / 6 + (5 - 18 * t + t * t + 72 * c - 58 * ep2) * a4 * a / 120);
             double north = Scale * (m + n * tan * (a2 / 2 + (5 - t + 9 * c + 4 * c * c) * a4 / 24 +
                 (61 - 58 * t + t * t + 600 * c - 330 * ep2) * a4 * a2 / 720));
-            return new Vector2((float)(east - OriginEast), (float)(north - OriginNorth));
+            double[] origin = PortLibrary.Current.origin;
+            return new Vector2((float)(east - origin[0]), (float)(north - origin[1]));
         }
     }
 }

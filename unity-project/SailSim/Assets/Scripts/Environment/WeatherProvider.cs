@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Newtonsoft.Json;
+using SailSim.World;
 using UnityEngine;
 
 namespace SailSim.Environment
@@ -48,10 +49,6 @@ namespace SailSim.Environment
         [SerializeField] private bool useManualOverride;
         [SerializeField] private MarineWeatherSnapshot manualSnapshot;
         [SerializeField] private MarineWeatherSnapshot activeSnapshot;
-
-        [Header("Live weather (default: Port de Torredembarra)")]
-        [SerializeField] private double latitude = 41.133;
-        [SerializeField] private double longitude = 1.404;
 
         [Header("Time of day")]
         [Tooltip("How many times faster than real time the hour goes by. 0 stops it.")]
@@ -119,7 +116,7 @@ namespace SailSim.Environment
             useManualOverride = false;
             Status = WeatherStatus.Downloading;
             StopAllCoroutines();
-            StartCoroutine(Source.Fetch(latitude, longitude, OnFetched, OnFetchFailed));
+            StartCoroutine(Source.Fetch(PortLibrary.Current.latitude, PortLibrary.Current.longitude, OnFetched, OnFetchFailed));
         }
 
         private void OnFetched(MarineWeatherCache weather)

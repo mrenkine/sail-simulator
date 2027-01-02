@@ -89,7 +89,7 @@ namespace SailSim.World
         internal bool HasPosition { get; private set; }
     }
 
-    /// <summary>Shows the ships that are really sailing near Torredembarra, from their AIS reports.</summary>
+    /// <summary>Shows the ships that are really sailing near the port, from their AIS reports.</summary>
     public sealed class LiveShips : MonoBehaviour
     {
         public const string KeyFileName = "aisstream_key.txt";
