@@ -107,7 +107,7 @@ namespace SailSim.World
             Vector3[] port = Row(-1f, side, 1f), starboard = Row(1f, side, 1f), low = Row(-1f, -0.5f, 0.6f), lowOther = Row(1f, -0.5f, 0.6f);
             mesh.Quad(low[0], port[0], starboard[0], lowOther[0]);
             mesh.Color = new Color32(206, 200, 186, 255);
-            mesh.Surface(new[] { port, starboard });
+            mesh.Surface(new[] { port, starboard }, true);
         }
     }
 }

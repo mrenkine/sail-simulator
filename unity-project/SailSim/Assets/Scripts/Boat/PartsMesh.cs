@@ -80,7 +80,7 @@ namespace SailSim.Boat
             }
         }
 
-        /// <summary>A smooth surface through rows of points. Its front is on the left when looking along a row with the next row up.</summary>
+        /// <summary>A smooth surface through rows of points. Its front is on the right when looking along a row with the next row up.</summary>
         public void Surface(IReadOnlyList<Vector3[]> rows, bool flip = false)
         {
             int start = vertices.Count, width = rows[0].Length;

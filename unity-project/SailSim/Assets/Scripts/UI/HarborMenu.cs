@@ -351,9 +351,11 @@ namespace SailSim.UI
                 "<b>PORT AND WEATHER</b>\n\n", "<b>PUERTO Y METEO</b>\n\n"));
             for (int i = 0; i < rows.Count; i++)
                 text.Append(i == selected ? "<b>> " : "   ").Append(rows[i].Text()).Append(i == selected ? "</b>\n" : "\n");
-            text.Append(Localization.Pick(
-                "\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
-            if (HasSailed) text.Append(Localization.Pick("\nY: back to sailing", "\nY: seguir navegando"));
+            bool keyboard = PcSettings.UsesKeyboard;
+            text.Append(keyboard
+                ? Localization.Pick("\nArrows: choose and change   Enter: select", "\nFlechas: elegir y cambiar   Intro: aceptar")
+                : Localization.Pick("\nD-pad: choose and change   A: select", "\nCruceta: elegir y cambiar   A: aceptar"));
+            if (HasSailed) text.Append(keyboard ? "\nEsc" : "\nY").Append(Localization.Pick(": back to sailing", ": seguir navegando"));
             text.Append(Localization.Pick(
                 "\n\nDepths: ICGC (CC BY 4.0)\nHarbour, town and lights: © OpenStreetMap contributors (ODbL)\nHills: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   and © Airbus Defence and Space GmbH 2014-2018, provided under\n   COPERNICUS by the European Union and ESA; all rights reserved\nWeather: Open-Meteo (CC BY 4.0)  Ships: aisstream.io\nNot for navigation.  Version ",
                 "\n\nProfundidades: ICGC (CC BY 4.0)\nPuerto, pueblo y luces: © colaboradores de OpenStreetMap (ODbL)\nRelieve: producido con Copernicus WorldDEM-30 © DLR e.V. 2010-2014\n   y © Airbus Defence and Space GmbH 2014-2018, facilitado por\n   COPERNICUS (Unión Europea y ESA); todos los derechos reservados\nMeteo: Open-Meteo (CC BY 4.0)  Barcos: aisstream.io\nNo apto para la navegación real.  Versión "));
@@ -362,7 +364,7 @@ namespace SailSim.UI
 
         /// <summary>The logbook if it has been opened, and the controls otherwise.</summary>
         public string BuildSidePanelText() => showLogbook ? LogbookText.Build(logbook.Book)
-            : UnityEngine.InputSystem.Gamepad.current == null && PcSettings.IsPc ? PcSettings.BuildKeyboardText() : BuildControlsText();
+            : PcSettings.UsesKeyboard ? PcSettings.BuildKeyboardText() : BuildControlsText();
 
         public static string BuildControlsText() => Localization.Pick(
             "<b>CONTROLS</b>\n\n" +

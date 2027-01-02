@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace SailSim.UI
 {
@@ -10,6 +11,9 @@ namespace SailSim.UI
 
         public static bool IsPc => Application.platform is
             RuntimePlatform.WindowsPlayer or RuntimePlatform.LinuxPlayer or RuntimePlatform.OSXPlayer;
+
+        /// <summary>Whether hints should name keys instead of the controller's buttons.</summary>
+        public static bool UsesKeyboard => IsPc && Gamepad.current == null;
 
         public static string QualityName
         {

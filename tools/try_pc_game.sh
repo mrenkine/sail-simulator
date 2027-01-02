@@ -33,6 +33,14 @@ sleep 12
 picture 3-motoring
 key Escape
 picture 4-menu-again
+key Escape
+key Tab
+key Up 10
+key j 2
+sleep 5
+picture 5-sailing-from-the-side
+key j 2
+picture 6-towards-the-town
 
 kill -0 $game_id || { echo "::error::The game closed by itself."; tail -60 pictures/game.log; exit 1; }
 kill $game_id

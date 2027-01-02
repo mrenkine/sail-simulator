@@ -107,8 +107,9 @@ namespace SailSim.UI
             Place(BuildSailPanel(), right: MarginX, top: MarginY);
             Place(BuildNumber(out speedTitle, out speed), left: MarginX, bottom: MarginY);
             Place(BuildNumber(out depthTitle, out depth), left: MarginX, bottom: MarginY + 110f);
-            Place(inclinometer = new Inclinometer(), left: 960f - 230f, bottom: MarginY);
-            Place(rudder = new RudderGauge(), left: 960f - 230f, bottom: MarginY + 162f);
+            Place(inclinometer = new Inclinometer(), left: 960f + 4f, bottom: MarginY);
+            // Side by side, so that they don't cover the helm.
+            Place(rudder = new RudderGauge(), left: 960f - 464f, bottom: MarginY);
             Place(chart = new ChartView(chartTexture, grid, seamarks.Marks, harbour.Data), right: MarginX, bottom: MarginY);
         }
 
@@ -256,7 +257,7 @@ namespace SailSim.UI
             throttle.Set(Localization.Pick("Throttle", "Gas"), rigging.EngineThrottle,
                 rigging.EngineEngaged ? Percent(rigging.EngineThrottle) : Localization.Pick("off", "parado"),
                 rigging.ThrottleSelected);
-            triggers.text = "LT / RT:  " + (rigging.ThrottleSelected
+            triggers.text = (PcSettings.UsesKeyboard ? "Q / E:  " : "LT / RT:  ") + (rigging.ThrottleSelected
                 ? Localization.Pick("Throttle", "Gas")
                 : Localization.SheetName(rigging.ActiveSheetTarget));
         }
@@ -325,9 +326,10 @@ namespace SailSim.UI
 
         private string MooringText()
         {
-            if (mooring.IsMoored) return Localization.Pick("Moored  ·  Menu: cast off\n", "Amarrado  ·  Menú: soltar amarras\n");
+            string button = PcSettings.UsesKeyboard ? "T" : Localization.Pick("Menu", "Menú");
+            if (mooring.IsMoored) return Localization.Pick($"Moored  ·  {button}: cast off\n", $"Amarrado  ·  {button}: soltar amarras\n");
             if (mooring.CanMoor && harbour.IsInside(chartPosition))
-                return Localization.Pick("Menu: make fast to the pontoon\n", "Menú: amarrar al pantalán\n");
+                return Localization.Pick($"{button}: make fast to the pontoon\n", $"{button}: amarrar al pantalán\n");
             return mooring.JustRefused
                 ? Localization.Pick("To moor, lie slowly alongside a pontoon\n", "Para amarrar, abarlóate despacio a un pantalán\n")
                 : "";
